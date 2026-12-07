@@ -1,43 +1,17 @@
 (* 15-day game loop and terminal UI. *)
 open Cooking_mamas
 
-let print_report (report : Simulation.day_report) state =
-  Printf.printf
-    "\n\
-     Day %d\n\
-     Customers served: %d of %d\n\
-     Revenue: $%d\n\
-     Ingredients: $%d\n\
-     Wages: $%d\n\
-     Upkeep: $%d\n\
-     Net profit: $%d\n\
-     Cash: $%d\n"
-    report.day report.customers_served report.customers_arrived report.revenue
-    report.ingredient_costs report.wages report.upkeep report.net_profit
-    (State.money state)
-
-let print_shop state =
-  Printf.printf "\nShop before day %d | Cash: $%d\n" (State.day state)
-    (State.money state);
-  List.iter
-    (fun (item, cost) -> Printf.printf "  $%d - %s\n" cost (Shop.describe item))
-    Shop.catalog;
-  print_endline "Recipe upgrades:";
-  List.iter
-    (fun (recipe : State.recipe) ->
-      Printf.printf "  %s: $%d\n" recipe.name (Shop.upgrade_cost recipe))
-    (State.recipes state);
-  print_endline "Worker training:";
-  List.iteri
-    (fun i (worker : State.worker) ->
-      Printf.printf "  %d. %s: $%d\n" (i + 1) worker.name
-        (Shop.train_cost worker))
-    (State.workers state)
+let write_svg path contents =
+  try
+    Out_channel.with_open_text path (fun channel ->
+        output_string channel contents);
+    Printf.printf "Wrote %s\n" path
+  with Sys_error message ->
+    Printf.eprintf "Could not write %s: %s\n" path message
 
 let rec shop state =
-  print_shop state;
-  print_endline
-    "Enter buy <item>, upgrade <recipe>, train <number>, next, or quit.";
+  print_endline (Ui.format_shop state);
+  print_endline Ui.help;
   Printf.printf "> %!";
   match read_line () with
   | exception End_of_file -> None
@@ -68,20 +42,30 @@ let rec shop state =
           | _ ->
               print_endline "Enter a positive worker number.";
               shop state)
+      | "help" ->
+          print_endline Ui.help;
+          shop state
+      | "status" ->
+          print_endline (Ui.format_status state);
+          write_svg "restaurant.svg" (Svg.restaurant state);
+          shop state
       | _ ->
           print_endline "Unknown command.";
           shop state)
 
-let rec play state =
+let rec play history state =
   let updated, report = Simulation.simulate_day state in
-  print_report report updated;
-  if State.is_over updated then
-    Printf.printf "\nGame over. Final cash: $%d\n" (State.money updated)
+  let history = (report.day, report.net_profit) :: history in
+  print_endline (Ui.format_report report updated);
+  if State.is_over updated then (
+    Printf.printf "\nGame over. Final cash: $%d\n" (State.money updated);
+    write_svg "restaurant.svg" (Svg.restaurant updated);
+    write_svg "profit.svg" (Svg.profit_chart (List.rev history)))
   else
     match shop updated with
-    | Some next_state -> play next_state
-    | None -> print_endline "Thanks for playing."
+    | Some next_state -> play history next_state
+    | None -> print_endline "End of game"
 
 let () =
   print_endline "Cooking Mamas";
-  play (Shop.new_game ())
+  play [] (Shop.new_game ())
