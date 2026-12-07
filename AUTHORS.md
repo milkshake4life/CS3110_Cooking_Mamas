@@ -19,3 +19,12 @@ Parts of `lib/simulation.ml`, `lib/simulation.mli`, and
 `test/test_simulation.ml` were written with help from Gemini (Google).
 Cassidy Ng reviewed this code, verified the simulation formulas and test
 values by hand, and is responsible for it.
+
+Balance and review fixes (December 7), written with help from Claude
+(Anthropic) and reviewed by Ethan Lee, with each area's owner asked to review
+the changes to their files: the demand, tip, and randomness changes in
+`lib/simulation.ml(i)`; the price changes in `lib/shop.ml`; the new
+`lib/command.ml(i)` and its use in `bin/main.ml`; the tips line in `lib/ui.ml`;
+and `test/test_interface.ml` plus updated expected values in the existing test
+files. The new prices came from simulating many 15-day strategies in a small
+Python model of the game.

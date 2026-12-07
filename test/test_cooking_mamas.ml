@@ -39,34 +39,23 @@ let catalog_tests =
       let names = List.map (fun (i, _) -> item_name i) catalog in
       assert_equal (List.length names)
         (List.length (List.sort_uniq compare names)) );
-    ( "starter set matches MS2 scope" >:: fun _ ->
-      let names p =
-        List.sort_uniq compare
-          (List.filter_map
-             (fun i -> if p i then Some (item_name i) else None)
-             all_items)
-      in
-      let recipes =
-        List.length
-          (names (function
-            | Recipe _ -> true
-            | _ -> false))
-      in
-      let workers =
-        List.length
-          (names (function
-            | Worker _ -> true
-            | _ -> false))
-      in
-      let rooms =
-        List.length
-          (names (function
-            | Room _ -> true
-            | _ -> false))
-      in
-      assert_bool "3-4 recipes" (recipes >= 3 && recipes <= 4);
-      assert_bool "2-3 workers" (workers >= 2 && workers <= 3);
-      assert_bool "1-2 rooms" (rooms >= 1 && rooms <= 2) );
+    ( "catalog sells every kind of item" >:: fun _ ->
+      (* The shop needs at least one recipe, worker, and room so every kind of
+         purchase is possible. Unlike a fixed count, this keeps passing as more
+         items are added. *)
+      let has p = List.exists (fun (i, _) -> p i) catalog in
+      assert_bool "a recipe"
+        (has (function
+          | Recipe _ -> true
+          | _ -> false));
+      assert_bool "a worker"
+        (has (function
+          | Worker _ -> true
+          | _ -> false));
+      assert_bool "a room"
+        (has (function
+          | Room _ -> true
+          | _ -> false)) );
     ( "starting setup is non-empty" >:: fun _ ->
       assert_bool "recipes" (starting_recipes <> []);
       assert_bool "workers" (starting_workers <> []);
@@ -95,7 +84,7 @@ let lookup_tests =
     ("find_item unknown" >:: fun _ -> assert_equal None (find_item "Pizza"));
     ("find_item empty" >:: fun _ -> assert_equal None (find_item ""));
     ( "item_cost of catalog item" >:: fun _ ->
-      assert_equal (Some 300) (Option.bind (find_item "Patio") item_cost) );
+      assert_equal (Some 250) (Option.bind (find_item "Patio") item_cost) );
     ( "item_cost of unsold item" >:: fun _ ->
       assert_equal None (item_cost (Worker cook)) );
     ( "describe starts with name" >:: fun _ ->

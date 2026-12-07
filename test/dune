@@ -1,3 +1,8 @@
 (tests
- (names test_cooking_mamas test_state test_simulation test_integration)
+ (names
+  test_cooking_mamas
+  test_state
+  test_simulation
+  test_integration
+  test_interface)
  (libraries cooking_mamas ounit2))

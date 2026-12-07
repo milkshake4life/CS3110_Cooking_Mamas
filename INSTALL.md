@@ -45,7 +45,7 @@ This should finish with no output.
 
     dune test
 
-This runs four OUnit suites and prints `OK` once per suite (four times in
+This runs five OUnit suites and prints `OK` once per suite (five times in
 total):
 
 | Suite | What it checks |
@@ -54,6 +54,7 @@ total):
 | `test/test_state.ml` | the game state: money, menu, staff, rooms, days, and error messages |
 | `test/test_simulation.ml` | simulating a day: customers, serving limits, revenue and costs |
 | `test/test_integration.ml` | whole games played through the shop and simulation together |
+| `test/test_interface.ml` | parsing typed commands, the text the game prints, and the SVG pictures |
 
 ### Test coverage (optional, needs `bisect_ppx`)
 
@@ -91,26 +92,32 @@ chart of each day's profit). Open them in any web browser.
 Start the game with `dune exec bin/main.exe`. Day 1 plays immediately:
 
     Day 1
-    Customers served: 10 of 12
+    Customers served: 10 of 18
     Revenue: $80
+    Tips: $10
     ...
-    Net profit: $35
-    Cash: $135
+    Net profit: $45
+    Cash: $145
 
-Then the shop opens. Try these commands in order:
+The number of customers who come varies a little each day (here 17 to 19),
+but on day 1 your single cook can only serve 10 of them, so the money is
+always the same. Then the shop opens. Try these commands in order:
 
-1. `buy ramen`: you have $135 and Ramen costs $150, so you should see
-   `Not enough money: that costs $150 and you have $135.`
-2. `next`: day 2 plays and you earn another $35, for $170.
-3. `buy ramen`: this time it works and you have $20 left. Ramen now appears
+1. `buy ramen`: you have $145 and Ramen costs $150, so you should see
+   `Not enough money: that costs $150 and you have $145.`
+2. `next`: day 2 plays and you earn another $45, for $190.
+3. `buy ramen`: this time it works and you have $40 left. Ramen now appears
    under "Recipe upgrades".
 4. `status`: shows Fried Rice and Ramen on the menu and writes
    `restaurant.svg`.
-5. `next`: day 3 plays. With two dishes, more customers come (20 of them, the
-   most your seats allow) and your net profit rises from $35 to $47.
+5. `next`: day 3 plays. With two dishes, more customers want to come than you
+   have seats, so 20 arrive and your cook serves 10 of them. Some now order
+   Ramen, so net profit rises from $45 to $57.
 
-Keep typing `next` (or try other purchases) until day 15 ends, then open
-`profit.svg` in a browser to see your profit for each day.
+From here, try hiring a second cook (`buy line cook`) so more of the waiting
+customers get served, then a `Patio` once customers are being turned away.
+Keep going until day 15 ends, then open `profit.svg` in a browser to see your
+profit for each day.
 
 ## Installation check by a teammate
 

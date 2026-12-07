@@ -210,10 +210,10 @@ let shop_tests =
       assert_equal "Line Cook; Line Cook" (pl (worker_names t)) ~printer:Fun.id;
       assert_equal 50 (daily_wages t) ~printer:pi );
     ( "buy a room, then refuse a second" >:: fun _ ->
-      (* Patio costs $300. *)
+      (* Patio costs $250 and adds 15 seats: 1100 - 250 = 850, 20 + 15 = 35. *)
       let t = ok (Shop.buy "Patio" (apply_profit 1000 start)) in
-      assert_equal 800 (money t) ~printer:pi;
-      assert_equal 30 (seats t) ~printer:pi;
+      assert_equal 850 (money t) ~printer:pi;
+      assert_equal 35 (seats t) ~printer:pi;
       assert_equal (Already_owned "Patio") (err (Shop.buy "Patio" t)) );
     ( "upgrade a menu recipe" >:: fun _ ->
       (* Level 1 upgrade costs 75 * 1 = $75; price 8 -> 10, popularity 6 -> 7. *)

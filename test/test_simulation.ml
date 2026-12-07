@@ -35,18 +35,20 @@ let basic_tests =
     ( "starting game day 1 matches intended math" >:: fun _ ->
       let start = Shop.new_game () in
       let t, report = simulate_day start in
-      (* menu_pop = 6 -> raw_demand = 12 -> arrived = 12 -> served = 10 (cook
-         speed) revenue = 10 * 8 = 80; ingredients = 10 * 2 = 20; wages = 25;
-         upkeep = 0 net_profit = 80 - 20 - 25 = 35 -> money = 135, day = 2 *)
+      (* menu_pop = 6 -> demand = 3 * 6 = 18 -> arrived = 18 (20 seats) ->
+         served = 10 (cook speed). revenue = 10 * 8 = 80; tips = 10 * (skill 3
+         / 2 = 1) = 10; ingredients = 10 * 2 = 20; wages = 25; upkeep = 0.
+         net_profit = 80 + 10 - 20 - 25 = 45 -> money = 145, day = 2 *)
       assert_equal 1 report.day ~printer:pi;
-      assert_equal 12 report.customers_arrived ~printer:pi;
+      assert_equal 18 report.customers_arrived ~printer:pi;
       assert_equal 10 report.customers_served ~printer:pi;
       assert_equal 80 report.revenue ~printer:pi;
+      assert_equal 10 report.tips ~printer:pi;
       assert_equal 20 report.ingredient_costs ~printer:pi;
       assert_equal 25 report.wages ~printer:pi;
       assert_equal 0 report.upkeep ~printer:pi;
-      assert_equal 35 report.net_profit ~printer:pi;
-      assert_equal 135 (money t) ~printer:pi;
+      assert_equal 45 report.net_profit ~printer:pi;
+      assert_equal 145 (money t) ~printer:pi;
       assert_equal 2 (day t) ~printer:pi );
     ( "empty menu serves zero customers and loses fixed costs" >:: fun _ ->
       let st = init ~money:50 ~recipes:[] ~workers:[ cook ] ~base_seats:20 in
@@ -61,9 +63,11 @@ let basic_tests =
     ( "zero workers serves zero customers even with high demand" >:: fun _ ->
       let st = init ~money:50 ~recipes:[ rice ] ~workers:[] ~base_seats:20 in
       let t, report = simulate_day st in
-      assert_equal 12 report.customers_arrived ~printer:pi;
+      (* demand 3 * 6 = 18 arrive, but nobody can serve them *)
+      assert_equal 18 report.customers_arrived ~printer:pi;
       assert_equal 0 report.customers_served ~printer:pi;
       assert_equal 0 report.revenue ~printer:pi;
+      assert_equal 0 report.tips ~printer:pi;
       assert_equal 0 report.net_profit ~printer:pi;
       assert_equal 50 (money t) ~printer:pi );
     ( "seeded simulation produces deterministic reproducible results"
@@ -82,7 +86,7 @@ let basic_tests =
 let scaling_tests =
   [
     ( "seating capacity caps customer arrivals" >:: fun _ ->
-      (* Fried Rice (pop 6) + Ramen (pop 7) = 13 pop -> raw_demand = 26, but
+      (* Fried Rice (pop 6) + Ramen (pop 7) = 13 pop -> demand = 39, but
          base_seats = 20 caps arrivals at 20 *)
       let st =
         init ~money:100 ~recipes:[ rice; ramen ] ~workers:[ cook; chef ]
@@ -97,10 +101,10 @@ let scaling_tests =
           ~base_seats:20
       in
       let st = ok (add_room patio st) in
-      (* Seats = 30 -> raw_demand 26 fits completely; worker speed = 25 caps
+      (* Seats = 30 caps demand 39 at 30 arrivals; worker speed = 25 caps
          served *)
       let _, report = simulate_day st in
-      assert_equal 26 report.customers_arrived ~printer:pi;
+      assert_equal 30 report.customers_arrived ~printer:pi;
       assert_equal 25 report.customers_served ~printer:pi;
       assert_equal 15 report.upkeep ~printer:pi;
       assert_equal 115 report.wages ~printer:pi );
@@ -109,10 +113,66 @@ let scaling_tests =
       let t1, _ = simulate_day t0 in
       let t2, _ = simulate_day t1 in
       assert_equal 3 (day t2) ~printer:pi;
-      assert_equal 170 (money t2) ~printer:pi (* 100 + 35 + 35 *) );
+      assert_equal 190 (money t2) ~printer:pi (* 100 + 45 + 45 *) );
+  ]
+
+(* ---------- Skill, randomness, and the end of the game ---------- *)
+
+let other_tests =
+  [
+    ( "tip per dish is half the average skill, rounded down" >:: fun _ ->
+      assert_equal 0 (tip_per_dish []) ~printer:pi;
+      assert_equal 1 (tip_per_dish [ cook ]) ~printer:pi (* 3 / 2 *);
+      assert_equal 4 (tip_per_dish [ chef ]) ~printer:pi (* 9 / 2 *);
+      (* skills 3 and 9 average 6 -> 3 *)
+      assert_equal 3 (tip_per_dish [ cook; chef ]) ~printer:pi );
+    ( "skilled staff earn more tips" >:: fun _ ->
+      (* Fried Rice only: demand 18 arrive, cook + chef (speed 25) serve all
+         18. revenue 18 * 8 = 144; tips 18 * 3 = 54; ingredients 36; wages
+         25 + 90 = 115. net = 144 + 54 - 36 - 115 = 47 *)
+      let st =
+        init ~money:0 ~recipes:[ rice ] ~workers:[ cook; chef ] ~base_seats:20
+      in
+      let _, report = simulate_day st in
+      assert_equal 18 report.customers_served ~printer:pi;
+      assert_equal 54 report.tips ~printer:pi;
+      assert_equal 47 report.net_profit ~printer:pi );
+    ( "seeded demand stays within 10% and actually varies" >:: fun _ ->
+      (* Fried Rice + Ramen with plenty of seats and staff: demand 39, so the
+         swing is 39 / 10 = 3 either way: 36 to 42. *)
+      let st =
+        init ~money:0 ~recipes:[ rice; ramen ] ~workers:[ chef; chef; chef ]
+          ~base_seats:100
+      in
+      let arrivals =
+        List.init 200 (fun seed ->
+            (snd (simulate_day ~seed st)).customers_arrived)
+      in
+      List.iter
+        (fun a ->
+          assert_bool (pi a ^ " is outside 36-42") (a >= 36 && a <= 42))
+        arrivals;
+      assert_bool "every seed gave the same demand"
+        (List.length (List.sort_uniq compare arrivals) > 1) );
+    ( "no seed means no variance" >:: fun _ ->
+      let st = Shop.new_game () in
+      assert_equal 18 (snd (simulate_day st)).customers_arrived ~printer:pi );
+    ( "simulating after the game ends changes nothing" >:: fun _ ->
+      let rec finish t = if is_over t then t else finish (next_day t) in
+      let over = finish (Shop.new_game ()) in
+      let t, report = simulate_day ~seed:7 over in
+      assert_equal (money over) (money t) ~printer:pi;
+      assert_equal 16 (day t) ~printer:pi;
+      assert_equal 16 report.day ~printer:pi;
+      assert_equal 0 report.customers_served ~printer:pi;
+      assert_equal 0 report.net_profit ~printer:pi );
   ]
 
 let () =
   run_test_tt_main
     ("simulation"
-    >::: [ "basic" >::: basic_tests; "scaling" >::: scaling_tests ])
+    >::: [
+           "basic" >::: basic_tests;
+           "scaling" >::: scaling_tests;
+           "other" >::: other_tests;
+         ])

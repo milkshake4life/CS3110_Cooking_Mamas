@@ -16,45 +16,34 @@ let rec shop state =
   match read_line () with
   | exception End_of_file -> None
   | line -> (
-      let line = String.trim line in
-      let command, argument =
-        match String.index_opt line ' ' with
-        | None -> (line, "")
-        | Some i ->
-            ( String.sub line 0 i,
-              String.trim (String.sub line (i + 1) (String.length line - i - 1))
-            )
-      in
       let apply = function
         | Ok updated -> shop updated
         | Error error ->
             print_endline (State.error_to_string error);
             shop state
       in
-      match String.lowercase_ascii command with
-      | "next" -> Some state
-      | "quit" -> None
-      | "buy" -> apply (Shop.buy argument state)
-      | "upgrade" -> apply (Shop.upgrade argument state)
-      | "train" -> (
-          match int_of_string_opt argument with
-          | Some n when n > 0 -> apply (Shop.train (n - 1) state)
-          | _ ->
-              print_endline "Enter a positive worker number.";
-              shop state)
-      | "help" ->
+      match Command.parse line with
+      | Command.Next -> Some state
+      | Command.Quit -> None
+      | Command.Buy name -> apply (Shop.buy name state)
+      | Command.Upgrade name -> apply (Shop.upgrade name state)
+      | Command.Train i -> apply (Shop.train i state)
+      | Command.Help ->
           print_endline Ui.help;
           shop state
-      | "status" ->
+      | Command.Status ->
           print_endline (Ui.format_status state);
           write_svg "restaurant.svg" (Svg.restaurant state);
           shop state
-      | _ ->
-          print_endline "Unknown command.";
+      | Command.Invalid message ->
+          print_endline message;
           shop state)
 
 let rec play history state =
-  let updated, report = Simulation.simulate_day state in
+  (* A fresh seed each day, so customer demand varies between days and games. *)
+  let updated, report =
+    Simulation.simulate_day ~seed:(Random.bits ()) state
+  in
   let history = (report.day, report.net_profit) :: history in
   print_endline (Ui.format_report report updated);
   if State.is_over updated then (
@@ -67,5 +56,6 @@ let rec play history state =
     | None -> print_endline "End of game"
 
 let () =
+  Random.self_init ();
   print_endline "Cooking Mamas";
   play [] (Shop.new_game ())

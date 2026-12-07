@@ -4,13 +4,15 @@ let format_report (report : Simulation.day_report) state =
      Day %d\n\
      Customers served: %d of %d\n\
      Revenue: $%d\n\
+     Tips: $%d\n\
      Ingredients: $%d\n\
      Wages: $%d\n\
      Upkeep: $%d\n\
      Net profit: $%d\n\
      Cash: $%d"
     report.day report.customers_served report.customers_arrived report.revenue
-    report.ingredient_costs report.wages report.upkeep report.net_profit
+    report.tips report.ingredient_costs report.wages report.upkeep
+    report.net_profit
     (State.money state)
 
 let format_shop state =

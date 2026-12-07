@@ -24,13 +24,13 @@ let wagyu_steak : recipe =
 (* ---------- Workers ---------- *)
 
 let line_cook : worker = { name = "Line Cook"; speed = 10; skill = 3; wage = 25 }
-let sous_chef : worker = { name = "Sous Chef"; speed = 12; skill = 6; wage = 50 }
-let head_chef : worker = { name = "Head Chef"; speed = 15; skill = 9; wage = 90 }
+let sous_chef : worker = { name = "Sous Chef"; speed = 14; skill = 6; wage = 40 }
+let head_chef : worker = { name = "Head Chef"; speed = 20; skill = 9; wage = 55 }
 
 (* ---------- Rooms ---------- *)
 
-let patio : room = { name = "Patio"; seats = 10; upkeep = 15 }
-let second_location : room = { name = "Second Location"; seats = 30; upkeep = 60 }
+let patio : room = { name = "Patio"; seats = 15; upkeep = 10 }
+let second_location : room = { name = "Second Location"; seats = 40; upkeep = 40 }
 
 (* ---------- Starting setup ---------- *)
 
@@ -41,16 +41,21 @@ let base_seats = 20
 
 (* ---------- Catalog ---------- *)
 
+(* Prices were tuned by simulating many strategies over 15 days: never buying
+   anything ends with $775, while strong play reaches about $4,000 using most
+   of the catalog (cooks, upgrades, Wagyu Steak, Sous Chefs, the Patio, and the
+   Second Location). *)
+
 let catalog =
   [
     (Recipe ramen, 150);
     (Recipe omurice, 200);
     (Recipe wagyu_steak, 500);
     (Worker line_cook, 100);
-    (Worker sous_chef, 250);
-    (Worker head_chef, 600);
-    (Room patio, 300);
-    (Room second_location, 1500);
+    (Worker sous_chef, 200);
+    (Worker head_chef, 400);
+    (Room patio, 250);
+    (Room second_location, 800);
   ]
 
 let item_name = function

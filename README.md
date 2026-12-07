@@ -31,7 +31,7 @@ From the project's root folder (the one containing `dune-project`):
 
     dune test
 
-This runs four test suites:
+This runs five test suites:
 
 - `test/test_cooking_mamas.ml`: the shop catalog, item lookup, and
   recipe/worker upgrades
@@ -40,6 +40,7 @@ This runs four test suites:
 - `test/test_simulation.ml`: simulating one day of business
 - `test/test_integration.ml`: whole games played through the shop and
   simulation together
+- `test/test_interface.ml`: typed commands, printed text, and SVG pictures
 
 Each suite prints `OK` when all of its tests pass.
 
@@ -55,6 +56,7 @@ example to try.
 - `lib/state.ml(i)`: core types (recipes, workers, rooms) and the game state
 - `lib/shop.ml(i)`: the shop catalog, starting setup, and purchases
 - `lib/simulation.ml(i)`: simulating one day of business
+- `lib/command.ml(i)`: parsing what the player types at the shop prompt
 - `lib/ui.ml(i)`: text shown in the terminal (reports, shop, status)
 - `lib/svg.ml(i)`: SVG pictures of the restaurant and daily profits
 - `bin/main.ml`: the 15-day game loop and terminal input
