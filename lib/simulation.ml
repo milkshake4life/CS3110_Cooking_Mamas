@@ -43,7 +43,7 @@ let pick_dish (recipes : recipe list) (index : int) : recipe option =
       in
       find target recipes
 
-let simulate_day (t : State.t) : State.t * day_report =
+let simulate_day ?seed (t : State.t) : State.t * day_report =
   let day = State.day t in
   let capacity = State.seats t in
   let recipes = State.recipes t in
@@ -54,7 +54,14 @@ let simulate_day (t : State.t) : State.t * day_report =
   let menu_pop =
     List.fold_left (fun acc (r : recipe) -> acc + r.popularity) 0 recipes
   in
-  let raw_demand = menu_pop * 2 in
+  let variance =
+    match seed with
+    | None -> 0
+    | Some s ->
+        let rng = Random.State.make [| s |] in
+        if recipes = [] then 0 else Random.State.int rng 3 - 1
+  in
+  let raw_demand = max 0 ((menu_pop * 2) + variance) in
   let customers_arrived = max 0 (min capacity raw_demand) in
 
   let customers_served =

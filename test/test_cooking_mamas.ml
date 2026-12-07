@@ -19,9 +19,12 @@ let all_items =
 
 let valid_item = function
   | Recipe r ->
-      r.ingredient_cost > 0 && r.price > r.ingredient_cost && r.level >= 1
-      && r.popularity >= 1 && r.popularity <= max_popularity
-  | Worker w -> w.speed > 0 && w.wage > 0 && w.skill >= 1 && w.skill <= max_skill
+      r.ingredient_cost > 0
+      && r.price > r.ingredient_cost
+      && r.level >= 1 && r.popularity >= 1
+      && r.popularity <= max_popularity
+  | Worker w ->
+      w.speed > 0 && w.wage > 0 && w.skill >= 1 && w.skill <= max_skill
   | Room r -> r.seats > 0 && r.upkeep > 0
 
 let catalog_tests =
@@ -39,11 +42,28 @@ let catalog_tests =
     ( "starter set matches MS2 scope" >:: fun _ ->
       let names p =
         List.sort_uniq compare
-          (List.filter_map (fun i -> if p i then Some (item_name i) else None) all_items)
+          (List.filter_map
+             (fun i -> if p i then Some (item_name i) else None)
+             all_items)
       in
-      let recipes = List.length (names (function Recipe _ -> true | _ -> false)) in
-      let workers = List.length (names (function Worker _ -> true | _ -> false)) in
-      let rooms = List.length (names (function Room _ -> true | _ -> false)) in
+      let recipes =
+        List.length
+          (names (function
+            | Recipe _ -> true
+            | _ -> false))
+      in
+      let workers =
+        List.length
+          (names (function
+            | Worker _ -> true
+            | _ -> false))
+      in
+      let rooms =
+        List.length
+          (names (function
+            | Room _ -> true
+            | _ -> false))
+      in
       assert_bool "3-4 recipes" (recipes >= 3 && recipes <= 4);
       assert_bool "2-3 workers" (workers >= 2 && workers <= 3);
       assert_bool "1-2 rooms" (rooms >= 1 && rooms <= 2) );
@@ -56,17 +76,11 @@ let catalog_tests =
       (* Rough check: if every worker serves at full speed (capped by seats)
          using the lowest-margin starter recipe, the day should still net a
          profit after wages. *)
-      let served =
-        min base_seats
-          (List.fold_left (fun acc (w : worker) -> acc + w.speed) 0 starting_workers)
-      in
-      let margin =
-        List.fold_left
-          (fun acc (r : recipe) -> min acc (r.price - r.ingredient_cost))
-          max_int starting_recipes
-      in
-      let wages = List.fold_left (fun acc (w : worker) -> acc + w.wage) 0 starting_workers in
-      assert_bool "day 1 loses money" ((served * margin) - wages > 0) );
+      let st = Shop.new_game () in
+      let next_st, report = Simulation.simulate_day st in
+      assert_bool "net profit is positive on day 1" (report.net_profit > 0);
+      assert_equal (State.money st + report.net_profit) (State.money next_st);
+      assert_equal 2 (State.day next_st) );
   ]
 
 (* ---------- Lookup ---------- *)
@@ -81,8 +95,7 @@ let lookup_tests =
     ("find_item unknown" >:: fun _ -> assert_equal None (find_item "Pizza"));
     ("find_item empty" >:: fun _ -> assert_equal None (find_item ""));
     ( "item_cost of catalog item" >:: fun _ ->
-      assert_equal (Some 300)
-        (Option.bind (find_item "Patio") item_cost) );
+      assert_equal (Some 300) (Option.bind (find_item "Patio") item_cost) );
     ( "item_cost of unsold item" >:: fun _ ->
       assert_equal None (item_cost (Worker cook)) );
     ( "describe starts with name" >:: fun _ ->
@@ -119,14 +132,16 @@ let upgrade_tests =
       assert_equal max_popularity (upgrade_recipe maxed).popularity
         ~printer:string_of_int );
     ( "upgrade cost grows with level" >:: fun _ ->
-      assert_bool "" (upgrade_cost (upgrade_recipe ramen) > upgrade_cost ramen) );
+      assert_bool "" (upgrade_cost (upgrade_recipe ramen) > upgrade_cost ramen)
+    );
     ( "train raises skill, speed, wage" >:: fun _ ->
       let w = train_worker cook in
       assert_equal 4 w.skill ~printer:string_of_int;
       assert_bool "speed" (w.speed > cook.speed);
       assert_bool "wage" (w.wage > cook.wage) );
     ( "train caps skill" >:: fun _ ->
-      assert_equal max_skill (train_worker expert).skill ~printer:string_of_int );
+      assert_equal max_skill (train_worker expert).skill ~printer:string_of_int
+    );
     ( "train cost grows with skill" >:: fun _ ->
       assert_bool "" (train_cost (train_worker cook) > train_cost cook) );
   ]

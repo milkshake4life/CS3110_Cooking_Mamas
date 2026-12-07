@@ -66,6 +66,15 @@ let basic_tests =
       assert_equal 0 report.revenue ~printer:pi;
       assert_equal 0 report.net_profit ~printer:pi;
       assert_equal 50 (money t) ~printer:pi );
+    ( "seeded simulation produces deterministic reproducible results"
+    >:: fun _ ->
+      let start1 = Shop.new_game () in
+      let start2 = Shop.new_game () in
+      let _, report1 = simulate_day ~seed:42 start1 in
+      let _, report2 = simulate_day ~seed:42 start2 in
+      assert_equal report1.customers_arrived report2.customers_arrived
+        ~printer:pi;
+      assert_equal report1.net_profit report2.net_profit ~printer:pi );
   ]
 
 (* ---------- Capacity, Speed & Multi-Dish Tests ---------- *)
