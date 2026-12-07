@@ -9,9 +9,11 @@
 
 AI assistance: Parts of `lib/state.ml`, `lib/state.mli`, the purchase
 functions in `lib/shop.ml` and `lib/shop.mli` (`new_game`, `buy`, `upgrade`,
-`train`), and `test/test_state.ml` were written with help from Claude
-(Anthropic). Ethan Lee reviewed this code, checked the tests' expected values
-by hand, and is responsible for it.
+`train`), `test/test_state.ml`, `test/test_integration.ml`, and the first
+draft of `INSTALL.md` were written with help from Claude
+(Anthropic). Ethan Lee reviewed this work, checked the tests' expected values
+by hand (the working is in the test comments), ran the `INSTALL.md` example to
+confirm its output, and is responsible for it.
 
 Parts of `lib/simulation.ml`, `lib/simulation.mli`, and
 `test/test_simulation.ml` were written with help from Gemini (Google).

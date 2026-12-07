@@ -31,12 +31,15 @@ From the project's root folder (the one containing `dune-project`):
 
     dune test
 
-This runs both test suites:
+This runs four test suites:
 
 - `test/test_cooking_mamas.ml`: the shop catalog, item lookup, and
   recipe/worker upgrades
 - `test/test_state.ml`: the game state, and buying, upgrading, and training
   through the shop
+- `test/test_simulation.ml`: simulating one day of business
+- `test/test_integration.ml`: whole games played through the shop and
+  simulation together
 
 Each suite prints `OK` when all of its tests pass.
 
@@ -44,13 +47,15 @@ Each suite prints `OK` when all of its tests pass.
 
     dune exec bin/main.exe
 
-The game loop and the day simulation are still in progress, so this doesn't
-play a full game yet.
+See `INSTALL.md` for full setup instructions, the shop commands, and a short
+example to try.
 
 ## Project layout
 
 - `lib/state.ml(i)`: core types (recipes, workers, rooms) and the game state
 - `lib/shop.ml(i)`: the shop catalog, starting setup, and purchases
-- `lib/simulation.ml(i)`: simulating one day of business 
-- `bin/main.ml`: the 15-day game loop and terminal interface (in progress)
+- `lib/simulation.ml(i)`: simulating one day of business
+- `lib/ui.ml(i)`: text shown in the terminal (reports, shop, status)
+- `lib/svg.ml(i)`: SVG pictures of the restaurant and daily profits
+- `bin/main.ml`: the 15-day game loop and terminal input
 - `test/`: OUnit test suites

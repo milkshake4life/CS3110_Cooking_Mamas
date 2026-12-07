@@ -3,3 +3,5 @@ _opam/
 *.install
 .merlin
 .DS_Store
+_coverage/
+*.coverage

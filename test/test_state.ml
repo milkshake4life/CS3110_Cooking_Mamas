@@ -62,9 +62,39 @@ let init_tests =
           init ~money:0
             ~recipes:[ rice; { rice with name = "fried RICE" } ]
             ~workers:[] ~base_seats:0) );
+    ( "init rejects negative seats" >:: fun _ ->
+      assert_raises (Invalid_argument "State.init: negative base_seats")
+        (fun () -> init ~money:0 ~recipes:[] ~workers:[] ~base_seats:(-1)) );
     ( "has_recipe ignores case and whitespace" >:: fun _ ->
       assert_bool "" (has_recipe "  fried rice " start);
       assert_bool "" (not (has_recipe "Ramen" start)) );
+    ( "has_room ignores case and whitespace" >:: fun _ ->
+      let t = ok (add_room patio start) in
+      assert_bool "" (has_room " PATIO" t);
+      assert_bool "" (not (has_room "Patio" start)) );
+  ]
+
+(* ---------- State: error messages ---------- *)
+
+(* These are the exact messages the player sees in the shop, so check the
+   wording and the numbers that get filled in. *)
+let message_tests =
+  [
+    ( "insufficient funds message" >:: fun _ ->
+      assert_equal "Not enough money: that costs $150 and you have $57."
+        (error_to_string (Insufficient_funds { cost = 150; money = 57 }))
+        ~printer:Fun.id );
+    ( "already owned message" >:: fun _ ->
+      assert_equal "You already have Patio."
+        (error_to_string (Already_owned "Patio"))
+        ~printer:Fun.id );
+    ( "not found message" >:: fun _ ->
+      assert_equal "Couldn't find Pizza."
+        (error_to_string (Not_found "Pizza"))
+        ~printer:Fun.id );
+    ( "game over message" >:: fun _ ->
+      assert_equal "The game is over." (error_to_string Game_over)
+        ~printer:Fun.id );
   ]
 
 (* ---------- State: changing ---------- *)
@@ -234,6 +264,7 @@ let () =
     ("state"
     >::: [
            "init" >::: init_tests;
+           "messages" >::: message_tests;
            "spend" >::: spend_tests;
            "items" >::: item_tests;
            "days" >::: day_tests;

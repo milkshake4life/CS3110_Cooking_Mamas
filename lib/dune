@@ -1,2 +1,4 @@
 (library
- (name cooking_mamas))
+ (name cooking_mamas)
+ (instrumentation
+  (backend bisect_ppx)))
