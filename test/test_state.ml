@@ -303,7 +303,8 @@ let reputation_tests =
       (* 1 / 2 rounds down to 0 *)
       assert_equal 5 (reputation_change ~served:12 ~turned_away:1) ~printer:pi;
       (* nobody served: no +5 *)
-      assert_equal (-2) (reputation_change ~served:0 ~turned_away:5) ~printer:pi;
+      let nobody_served = reputation_change ~served:0 ~turned_away:5 in
+      assert_equal (-2) nobody_served ~printer:pi;
       assert_equal 0 (reputation_change ~served:0 ~turned_away:0) ~printer:pi );
     ( "update_reputation adds the change" >:: fun _ ->
       assert_equal 51

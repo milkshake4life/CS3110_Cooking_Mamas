@@ -87,6 +87,7 @@ let profit_chart history =
       "<line x1=\"36\" x2=\"%d\" y1=\"%d\" y2=\"%d\" stroke=\"#444\"/>"
       (width - 12) baseline baseline
   in
-  document width 282
-    (String.concat "\n"
-       ([ label 20 24 "Daily net profit ($)"; axis; label 20 269 "Day" ] @ bars))
+  let labels =
+    [ label 20 24 "Daily net profit ($)"; axis; label 20 269 "Day" ]
+  in
+  document width 282 (String.concat "\n" (labels @ bars))

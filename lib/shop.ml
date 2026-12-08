@@ -198,10 +198,10 @@ let same_kind a b =
   | _ -> false
 
 let resale_value item =
+  let name = normalize (item_name item) in
   match
     List.find_opt
-      (fun (i, _) ->
-        same_kind i item && normalize (item_name i) = normalize (item_name item))
+      (fun (i, _) -> same_kind i item && normalize (item_name i) = name)
       catalog
   with
   | Some (_, cost) -> cost / 2

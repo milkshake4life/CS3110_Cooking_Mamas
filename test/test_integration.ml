@@ -96,10 +96,11 @@ let game_tests =
       let t, _ = play 1 (Shop.new_game ()) in
       let t = ok (Shop.buy "Line Cook" t) in
       let t, reports = play 14 t in
+      let profits =
+        List.map (fun (r : Simulation.day_report) -> r.net_profit) reports
+      in
       assert_equal [ 76; 83; 83; 90; 90 ]
-        (List.filteri
-           (fun i _ -> i < 5)
-           (List.map (fun (r : Simulation.day_report) -> r.net_profit) reports));
+        (List.filteri (fun i _ -> i < 5) profits);
       assert_equal 1277 (State.money t) ~printer:pi;
       assert_equal 100 (State.reputation t) ~printer:pi;
       assert_bool "game is over" (State.is_over t) );
