@@ -10,8 +10,9 @@ type item =
 (** {1 Starting setup} *)
 
 (** How hard the game is. Harder games start with less money and roll more
-    random events, more of them bad (see [Events]). *)
-type difficulty =
+    random events, more of them bad (see [Events]). This is [State.difficulty],
+    so save files remember it. *)
+type difficulty = State.difficulty =
   | Easy
   | Normal
   | Hard
@@ -86,9 +87,9 @@ val train_worker : State.worker -> State.worker
     state is unchanged. *)
 
 val new_game : ?difficulty:difficulty -> unit -> State.t
-(** [new_game ?difficulty ()] is day 1 with [starting_money_for difficulty],
-    [starting_recipes], [starting_workers], and [base_seats]. [difficulty]
-    defaults to [Normal]. *)
+(** [new_game ?difficulty ()] is day 1 on [difficulty] with
+    [starting_money_for difficulty], [starting_recipes], [starting_workers], and
+    [base_seats]. [difficulty] defaults to [Normal]. *)
 
 val buy : string -> State.t -> (State.t, State.error) result
 (** [buy name t] buys the catalog item called [name] (ignoring case and

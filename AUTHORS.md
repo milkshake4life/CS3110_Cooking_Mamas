@@ -36,3 +36,10 @@ score in `lib/shop.ml(i)`; the report, status, and game-over text in
 `lib/ui.ml(i)`; the `save` and `load` commands in `lib/command.ml(i)` and
 `bin/main.ml`; and the matching tests. The reputation rule was checked against
 the Python balance model before it was added.
+
+Review fixes after the MS3 features (December 7), written with help from
+Claude (Anthropic) and reviewed by Ethan Lee: saving the difficulty in save
+files (`lib/state.ml(i)`, `lib/shop.ml(i)`, and `bin/main.ml`), the
+State-level tests for perks, firing, removing items, reputation adjustments,
+and difficulty in `test/test_state.ml`, and the updated `INSTALL.md` and
+`README.md`. The `INSTALL.md` example was run to confirm its output.

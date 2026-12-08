@@ -37,15 +37,21 @@ let max_skill = 10
 
 (* ---------- Game state ---------- *)
 
+type difficulty =
+  | Easy
+  | Normal
+  | Hard
+
 (* AF: a record [{ day; money; reputation; days_in_debt; recipes; workers;
    rooms; perks; base_seats }] is the game on day [day], with the player holding
    [money] dollars, a restaurant with reputation [reputation] that has ended the
    last [days_in_debt] days in debt, the menu [recipes], staff [workers], built
    [rooms], and owned [perks] (each list in the order items were added), and
-   [base_seats] seats before rooms. RI: [1 <= day <= total_days + 1]; [0 <=
-   reputation <= max_reputation]; [0 <= days_in_debt <= bankruptcy_days];
-   [base_seats >= 0]; recipe names are unique ignoring case; room names are
-   unique ignoring case; perk names are unique ignoring case. *)
+   [base_seats] seats before rooms, played on [difficulty].
+   RI: [1 <= day <= total_days + 1]; [0 <= reputation <= max_reputation];
+   [0 <= days_in_debt <= bankruptcy_days]; [base_seats >= 0]; recipe names are
+   unique ignoring case; room names are unique ignoring case; perk names are
+   unique ignoring case. *)
 type t = {
   day : int;
   money : int;
@@ -56,6 +62,7 @@ type t = {
   rooms : room list;
   perks : perk list;
   base_seats : int;
+  difficulty : difficulty;
 }
 
 let total_days = 15
@@ -116,6 +123,7 @@ let init ~money ~recipes ~workers ~base_seats =
     rooms = [];
     perks = [];
     base_seats;
+    difficulty = Normal;
   }
 
 (* ---------- Reading ---------- *)
@@ -145,6 +153,8 @@ let has_room name t =
 let has_perk name t =
   List.exists (fun p -> same_name (perk_name p) name) t.perks
 
+let difficulty t = t.difficulty
+let set_difficulty d t = { t with difficulty = d }
 let reputation t = t.reputation
 let days_in_debt t = t.days_in_debt
 let is_bankrupt t = t.days_in_debt >= bankruptcy_days
@@ -268,6 +278,10 @@ let to_string t =
       Printf.sprintf "debt %d" t.days_in_debt;
       Printf.sprintf "seats %d" t.base_seats;
     ]
+    @ (match t.difficulty with
+      | Normal -> []
+      | Easy -> [ "difficulty easy" ]
+      | Hard -> [ "difficulty hard" ])
     @ List.map
         (fun (r : recipe) ->
           Printf.sprintf "recipe %S %d %d %d %d" r.name r.ingredient_cost
@@ -300,6 +314,7 @@ type line =
   | Worker_line of worker
   | Room_line of room
   | Perk_line of perk
+  | Difficulty_line of difficulty
 
 let number_keys = [ "day"; "money"; "reputation"; "debt"; "seats" ]
 
@@ -333,6 +348,12 @@ let parse_line s =
           try_scan "perk %S price %S %d %d%!" (fun name dish n upkeep ->
               perk name (Price_bonus (dish, n)) upkeep);
         ]
+  | "difficulty" -> (
+      match s with
+      | "difficulty easy" -> Some (Difficulty_line Easy)
+      | "difficulty normal" -> Some (Difficulty_line Normal)
+      | "difficulty hard" -> Some (Difficulty_line Hard)
+      | _ -> None)
   | key when List.mem key number_keys ->
       try_scan "%s %d%!" (fun key n -> Number (key, n))
   | _ -> None
@@ -363,11 +384,13 @@ let of_string s =
   match lines with
   | [] -> Error "empty save file"
   | (_, header) :: rest when header = save_header -> (
-      (* Fold every line into the numbers seen and the items in order. *)
-      let rec go nums recipes workers rooms perks = function
+      (* Fold every line into the numbers seen, the difficulty (if any), and
+         the items in order. *)
+      let rec go nums diff recipes workers rooms perks = function
         | [] ->
             Ok
               ( nums,
+                diff,
                 List.rev recipes,
                 List.rev workers,
                 List.rev rooms,
@@ -378,19 +401,23 @@ let of_string s =
             | Some (Number (key, v)) ->
                 if List.mem_assoc key nums then
                   Error (Printf.sprintf "line %d: %s appears twice" n key)
-                else go ((key, v) :: nums) recipes workers rooms perks rest
+                else go ((key, v) :: nums) diff recipes workers rooms perks rest
+            | Some (Difficulty_line d) ->
+                if diff <> None then
+                  Error (Printf.sprintf "line %d: difficulty appears twice" n)
+                else go nums (Some d) recipes workers rooms perks rest
             | Some (Recipe_line r) ->
-                go nums (r :: recipes) workers rooms perks rest
+                go nums diff (r :: recipes) workers rooms perks rest
             | Some (Worker_line w) ->
-                go nums recipes (w :: workers) rooms perks rest
+                go nums diff recipes (w :: workers) rooms perks rest
             | Some (Room_line r) ->
-                go nums recipes workers (r :: rooms) perks rest
+                go nums diff recipes workers (r :: rooms) perks rest
             | Some (Perk_line p) ->
-                go nums recipes workers rooms (p :: perks) rest)
+                go nums diff recipes workers rooms (p :: perks) rest)
       in
-      match go [] [] [] [] [] rest with
+      match go [] None [] [] [] [] rest with
       | Error _ as e -> e
-      | Ok (nums, recipes, workers, rooms, perks) -> (
+      | Ok (nums, diff, recipes, workers, rooms, perks) -> (
           match
             List.find_opt (fun k -> not (List.mem_assoc k nums)) number_keys
           with
@@ -408,6 +435,7 @@ let of_string s =
                   rooms;
                   perks;
                   base_seats = get "seats";
+                  difficulty = Option.value diff ~default:Normal;
                 }))
   | _ -> Error "not a Cooking Mamas save file"
 

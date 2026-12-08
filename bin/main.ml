@@ -42,7 +42,8 @@ let rec shop state =
       | Command.Load -> (
           match State.load Command.save_file with
           | Ok loaded ->
-              Printf.printf "Loaded %s\n" Command.save_file;
+              Printf.printf "Loaded %s (%s)\n" Command.save_file
+                (Shop.difficulty_to_string (State.difficulty loaded));
               shop loaded
           | Error message ->
               Printf.printf "Could not load: %s\n" message;
@@ -74,12 +75,13 @@ let rec choose (choices : Events.choice list) state =
           print_endline (Ui.choice_help (List.length choices));
           choose choices state)
 
-(* [start_day difficulty state] rolls today's random event, if any, and resolves
-   it. It is the state, the modifier for today's simulation, and the event's
-   name, or [None] if input ends. *)
-let start_day difficulty state =
+(* [start_day state] rolls today's random event, if any, for the game's
+   difficulty (which a loaded save may have changed), and resolves it. It is
+   the state, the modifier for today's simulation, and the event's name, or
+   [None] if input ends. *)
+let start_day state =
   let day = State.day state in
-  match Events.roll difficulty ~day (Random.get_state ()) with
+  match Events.roll (State.difficulty state) ~day (Random.get_state ()) with
   | None -> Some (state, Simulation.no_modifier, None)
   | Some event -> (
       print_endline (Ui.format_event event);
@@ -102,13 +104,12 @@ let finish state =
   | Ok previous -> print_endline (Ui.format_high_score ~score ~previous)
   | Error message -> Printf.printf "Could not save the high score: %s\n" message
 
-let rec play difficulty history state =
-  match start_day difficulty state with
+let rec play history state =
+  match start_day state with
   | None -> print_endline "End of game"
-  | Some (state, modifier, event) ->
-      run_day difficulty history state modifier event
+  | Some (state, modifier, event) -> run_day history state modifier event
 
-and run_day difficulty history state modifier event =
+and run_day history state modifier event =
   (* A fresh seed each day, so customer demand varies between days and games. *)
   let seed = Random.bits () in
   let updated, report = Simulation.simulate_day ~seed ~modifier state in
@@ -121,7 +122,7 @@ and run_day difficulty history state modifier event =
     write_svg "profit.svg" (Svg.profit_chart (List.rev history)))
   else
     match shop updated with
-    | Some next_state -> play difficulty history next_state
+    | Some next_state -> play history next_state
     | None -> print_endline "End of game"
 
 let rec pick_difficulty () =
@@ -143,4 +144,4 @@ let () =
   | None -> print_endline "End of game"
   | Some difficulty ->
       Printf.printf "Playing on %s.\n" (Shop.difficulty_to_string difficulty);
-      play difficulty [] (Shop.new_game ~difficulty ())
+      play [] (Shop.new_game ~difficulty ())

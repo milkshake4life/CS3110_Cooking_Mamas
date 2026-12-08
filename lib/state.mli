@@ -60,6 +60,15 @@ val max_skill : int
 
 (** {1 Game state} *)
 
+(** How hard the game is. Harder games start with less money and roll more
+    random events, more of them bad (see [Shop] and [Events]). It is part of the
+    game state so that save files remember it; [Shop] re-exports it as
+    [Shop.difficulty]. *)
+type difficulty =
+  | Easy
+  | Normal
+  | Hard
+
 type t
 (** The state of one playthrough: the current day, the player's money, the
     restaurant's reputation, how long it has been in debt, and everything it
@@ -113,11 +122,11 @@ val error_to_string : error -> string
 
 val init :
   money:int -> recipes:recipe list -> workers:worker list -> base_seats:int -> t
-(** [init ~money ~recipes ~workers ~base_seats] is a new game on day 1 with
-    [initial_reputation] and no days in debt. The caller supplies the starting
-    setup (normally from [Shop]), since [State] can't depend on [Shop]. Raises:
-    [Invalid_argument] if [money < 0], [base_seats < 0], or two recipes share a
-    name. *)
+(** [init ~money ~recipes ~workers ~base_seats] is a new [Normal] game on day 1
+    with [initial_reputation] and no days in debt. The caller supplies the
+    starting setup (normally from [Shop]), since [State] can't depend on
+    [Shop]. Raises: [Invalid_argument] if [money < 0], [base_seats < 0], or two
+    recipes share a name. *)
 
 (** {2 Reading the state} *)
 
@@ -164,6 +173,9 @@ val has_room : string -> t -> bool
 val has_perk : string -> t -> bool
 (** [has_perk name t] is whether a perk called [name] (ignoring case and
     surrounding whitespace) is owned. *)
+
+val difficulty : t -> difficulty
+(** [difficulty t] is the game's difficulty. *)
 
 val reputation : t -> int
 (** [reputation t] is the restaurant's reputation, from 0 to [max_reputation].
@@ -237,6 +249,10 @@ val remove_perk : string -> t -> (t, error) result
     surrounding whitespace), or is [Error (Not_found name)]. Does not refund
     money; see [Shop.sell]. *)
 
+val set_difficulty : difficulty -> t -> t
+(** [set_difficulty d t] is [t] with difficulty [d]. Meant for starting a game
+    (see [Shop.new_game]); it changes nothing else, not even the money. *)
+
 val update_recipe : string -> (recipe -> recipe) -> t -> (t, error) result
 (** [update_recipe name f t] replaces the menu recipe called [name] with [f r],
     keeping its place on the menu, or is [Error (Not_found name)]. Requires: [f]
@@ -271,12 +287,14 @@ val next_day : t -> t
 
 val to_string : t -> string
 (** [to_string t] is [t] as text in the save-file format: a header line, one
-    line per number ([day], [money], [reputation], [debt], [seats]), then one
-    line per recipe, worker, room, and perk in order. Names are quoted
+    line per number ([day], [money], [reputation], [debt], [seats]), a
+    [difficulty easy] or [difficulty hard] line unless the game is [Normal],
+    then one line per recipe, worker, room, and perk in order. Names are quoted
     OCaml-style, so any name can be saved. Example lines:
     [recipe "Fried Rice" 2 8 6 1] and
     [perk "Ramen Specialist" price "Ramen" 4 15]. Saves from before perks
-    existed still load, with no perks. *)
+    existed still load, with no perks, and saves without a difficulty line load
+    as [Normal]. *)
 
 val of_string : string -> (t, string) result
 (** [of_string s] is the game saved in [s] by [to_string], so

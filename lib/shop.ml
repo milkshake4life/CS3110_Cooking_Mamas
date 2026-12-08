@@ -77,7 +77,7 @@ let steak_specialist : perk =
 
 (* ---------- Starting setup ---------- *)
 
-type difficulty =
+type difficulty = State.difficulty =
   | Easy
   | Normal
   | Hard
@@ -207,6 +207,7 @@ let new_game ?(difficulty = Normal) () =
   State.init
     ~money:(starting_money_for difficulty)
     ~recipes:starting_recipes ~workers:starting_workers ~base_seats
+  |> State.set_difficulty difficulty
 
 let ( let* ) = Result.bind
 

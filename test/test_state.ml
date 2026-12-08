@@ -527,6 +527,145 @@ let score_tests =
       assert_equal 1025 (Shop.score t) ~printer:pi );
   ]
 
+(* ---------- Perks, firing, and removing (State level) ---------- *)
+
+let lamp : perk = { name = "Lamp"; bonus = Tip_bonus 1; upkeep = 5 }
+let fan : perk = { name = "Fan"; bonus = Speed_bonus 10; upkeep = 3 }
+
+let removal_tests =
+  [
+    ( "add_perk adds upkeep" >:: fun _ ->
+      let t = ok (add_perk fan (ok (add_perk lamp start))) in
+      assert_equal [ "Lamp"; "Fan" ]
+        (List.map (fun (p : perk) -> p.name) (perks t));
+      assert_equal 8 (daily_upkeep t) ~printer:pi;
+      (* wages 25 + upkeep 8 *)
+      assert_equal 33 (daily_fixed_costs t) ~printer:pi );
+    ( "add_perk refuses a duplicate, ignoring case" >:: fun _ ->
+      let t = ok (add_perk lamp start) in
+      assert_equal (Already_owned "LAMP")
+        (err (add_perk { lamp with name = "LAMP" } t)) );
+    ( "remove_perk removes only that perk" >:: fun _ ->
+      let t = ok (add_perk fan (ok (add_perk lamp start))) in
+      let t = ok (remove_perk " lamp " t) in
+      assert_bool "lamp gone" (not (has_perk "Lamp" t));
+      assert_bool "fan kept" (has_perk "Fan" t);
+      assert_equal 3 (daily_upkeep t) ~printer:pi );
+    ( "remove_perk of a perk not owned" >:: fun _ ->
+      assert_equal (Not_found "Lamp") (err (remove_perk " Lamp " start)) );
+    ( "remove_room removes the room and its seats" >:: fun _ ->
+      let t = ok (remove_room "PATIO" (ok (add_room patio start))) in
+      assert_equal [] (rooms t);
+      assert_equal 20 (seats t) ~printer:pi );
+    ( "remove_room of a room not built" >:: fun _ ->
+      assert_equal (Not_found "Patio") (err (remove_room "Patio " start)) );
+    ( "fire removes one worker and keeps the order" >:: fun _ ->
+      let t = ok (hire cook (ok (hire chef start))) in
+      (* staff: Line Cook, Head Chef, Line Cook -> fire #2 *)
+      let t = ok (fire 1 t) in
+      assert_equal "Line Cook; Line Cook" (pl (worker_names t)) ~printer:Fun.id;
+      assert_equal 50 (daily_wages t) ~printer:pi );
+    ( "fire out of range" >:: fun _ ->
+      assert_equal (Not_found "worker #2") (err (fire 1 start));
+      assert_equal (Not_found "worker #0") (err (fire (-1) start)) );
+    ( "nothing can be removed after the game ends" >:: fun _ ->
+      let t = play_all (ok (add_perk lamp (ok (add_room patio start)))) in
+      assert_equal Game_over (err (remove_perk "Lamp" t));
+      assert_equal Game_over (err (remove_room "Patio" t));
+      assert_equal Game_over (err (fire 0 t));
+      assert_equal Game_over (err (add_perk fan t)) );
+    ( "adjust_reputation moves reputation both ways" >:: fun _ ->
+      assert_equal 51 (reputation (adjust_reputation 1 start)) ~printer:pi;
+      assert_equal 49 (reputation (adjust_reputation (-1) start)) ~printer:pi );
+    ( "adjust_reputation stays between 0 and 100" >:: fun _ ->
+      assert_equal 100
+        (reputation (adjust_reputation 5 (with_reputation 98)))
+        ~printer:pi;
+      assert_equal 0
+        (reputation (adjust_reputation (-5) (with_reputation 2)))
+        ~printer:pi );
+    ( "adjust_reputation does nothing after the game ends" >:: fun _ ->
+      assert_equal 50
+        (reputation (adjust_reputation 10 (play_all start)))
+        ~printer:pi );
+  ]
+
+(* ---------- Difficulty in save files ---------- *)
+
+let difficulty_tests =
+  [
+    ( "a new game is Normal" >:: fun _ ->
+      assert_equal Normal (difficulty start) );
+    ( "set_difficulty changes only the difficulty" >:: fun _ ->
+      let t = set_difficulty Hard start in
+      assert_equal Hard (difficulty t);
+      assert_equal (money start) (money t) ~printer:pi;
+      assert_equal (to_string start ^ "") (to_string (set_difficulty Normal t))
+        ~printer:Fun.id );
+    ( "Shop.new_game records the difficulty" >:: fun _ ->
+      assert_equal Hard (difficulty (Shop.new_game ~difficulty:Hard ()));
+      assert_equal Easy (difficulty (Shop.new_game ~difficulty:Easy ()));
+      assert_equal Normal (difficulty (Shop.new_game ())) );
+    ( "a Normal save has no difficulty line" >:: fun _ ->
+      assert_bool "difficulty line written"
+        (not
+           (List.exists
+              (String.starts_with ~prefix:"difficulty")
+              (String.split_on_char '\n' (to_string start)))) );
+    ( "Easy and Hard saves name their difficulty after the numbers" >:: fun _ ->
+      let lines t = String.split_on_char '\n' (to_string t) in
+      (* header, day, money, reputation, debt, seats, then difficulty *)
+      assert_equal "difficulty hard"
+        (List.nth (lines (set_difficulty Hard start)) 6)
+        ~printer:Fun.id;
+      assert_equal "difficulty easy"
+        (List.nth (lines (set_difficulty Easy start)) 6)
+        ~printer:Fun.id );
+    ( "difficulty survives saving and loading" >:: fun _ ->
+      List.iter
+        (fun d ->
+          let t = set_difficulty d (busy_game ()) in
+          assert_equal t (ok_load (to_string t)))
+        [ Easy; Normal; Hard ] );
+    ( "difficulty survives a save file" >:: fun _ ->
+      let path = Filename.temp_file "cooking_mamas" ".txt" in
+      let t = Shop.new_game ~difficulty:Hard () in
+      (match save path t with
+      | Ok () -> ()
+      | Error e -> assert_failure e);
+      let loaded =
+        match load path with
+        | Ok t -> t
+        | Error e -> assert_failure e
+      in
+      Sys.remove path;
+      assert_equal Hard (difficulty loaded);
+      assert_equal 40 (money loaded) ~printer:pi );
+    ( "an explicit normal line also loads" >:: fun _ ->
+      assert_equal Normal
+        (difficulty (ok_load (to_string start ^ "difficulty normal\n"))) );
+    ( "an older save without a difficulty line loads as Normal" >:: fun _ ->
+      (* the exact text a save had before difficulty was added *)
+      let old =
+        "cooking-mamas-save 1\nday 3\nmoney 70\nreputation 52\ndebt 0\n\
+         seats 20\nrecipe \"Fried Rice\" 2 8 6 1\n\
+         worker \"Line Cook\" 10 3 25\n"
+      in
+      let t = ok_load old in
+      assert_equal Normal (difficulty t);
+      assert_equal 3 (day t) ~printer:pi );
+    ( "a repeated difficulty is rejected" >:: fun _ ->
+      let text =
+        to_string (set_difficulty Hard start) ^ "difficulty easy\n"
+      in
+      assert_equal "line 10: difficulty appears twice" (load_error text)
+        ~printer:Fun.id );
+    ( "an unknown difficulty is rejected" >:: fun _ ->
+      assert_equal "line 9: can't read \"difficulty impossible\""
+        (load_error (to_string start ^ "difficulty impossible\n"))
+        ~printer:Fun.id );
+  ]
+
 let () =
   run_test_tt_main
     ("state"
@@ -542,4 +681,6 @@ let () =
            "save" >::: save_tests;
            "bad saves" >::: bad_save_tests;
            "score" >::: score_tests;
+           "removing" >::: removal_tests;
+           "difficulty" >::: difficulty_tests;
          ])
