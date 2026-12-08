@@ -6,6 +6,12 @@ open Cooking_mamas
 
 let pi = string_of_int
 
+let ok = function
+  | Ok t -> t
+  | Error e -> assert_failure ("unexpected error: " ^ State.error_to_string e)
+
+let rich () = State.apply_profit 1000 (Shop.new_game ())
+
 (* [contains s sub] is whether [sub] appears somewhere in [s]. *)
 let contains s sub =
   let n = String.length s and m = String.length sub in
@@ -33,6 +39,9 @@ let cmd = function
   | Command.Buy s -> "Buy " ^ s
   | Command.Upgrade s -> "Upgrade " ^ s
   | Command.Train i -> "Train " ^ pi i
+  | Command.Fire i -> "Fire " ^ pi i
+  | Command.Sell s -> "Sell " ^ s
+  | Command.Price (s, n) -> Printf.sprintf "Price %s %d" s n
   | Command.Status -> "Status"
   | Command.Save -> "Save"
   | Command.Load -> "Load"
@@ -40,6 +49,26 @@ let cmd = function
   | Command.Next -> "Next"
   | Command.Quit -> "Quit"
   | Command.Invalid s -> "Invalid " ^ s
+
+let price_usage =
+  Command.Invalid "Type a dish and a price, like: price Ramen 15."
+
+let choice_tests =
+  let case name count line expected =
+    name >:: fun _ -> assert_equal expected (Command.parse_choice ~count line)
+  in
+  [
+    case "first choice" 2 "1" (Some 0);
+    case "last choice, with spaces" 2 " 2 " (Some 1);
+    case "past the last choice" 2 "3" None;
+    case "zero" 2 "0" None;
+    case "negative" 2 "-1" None;
+    case "a word" 2 "pay" None;
+    case "empty" 2 "" None;
+    ( "asking again" >:: fun _ ->
+      assert_equal "Enter a number from 1 to 2." (Ui.choice_help 2)
+        ~printer:Fun.id );
+  ]
 
 let parse_tests =
   let case name line expected =
@@ -62,6 +91,21 @@ let parse_tests =
       (Command.Invalid "Enter a positive worker number.");
     case "train a word" "train bob"
       (Command.Invalid "Enter a positive worker number.");
+    case "fire converts to a 0-based index" "fire 2" (Command.Fire 1);
+    case "fire 0 is rejected" "fire 0"
+      (Command.Invalid "Enter a positive worker number.");
+    case "fire without a number" "fire"
+      (Command.Invalid "Enter a positive worker number.");
+    case "sell with a name" "SELL  Big Kitchen " (Command.Sell "Big Kitchen");
+    case "sell without a name" "sell"
+      (Command.Invalid "Type a name after sell.");
+    case "price a dish" "price Ramen 15" (Command.Price ("Ramen", 15));
+    case "price a dish with spaces in its name" "PRICE  Wagyu Steak  40 "
+      (Command.Price ("Wagyu Steak", 40));
+    case "price without an amount" "price Ramen" price_usage;
+    case "price without a dish" "price 15" price_usage;
+    case "price that isn't a number" "price Ramen cheap" price_usage;
+    case "price of 0" "price Ramen 0" price_usage;
     case "status" "status" Command.Status;
     case "save" " SAVE " Command.Save;
     case "load" "load" Command.Load;
@@ -94,6 +138,8 @@ let report : Simulation.day_report =
     net_profit = 57;
     reputation = 43;
     reputation_change = -9;
+    budget_served = 0;
+    critics_served = 0;
   }
 
 let ui_tests =
@@ -215,6 +261,9 @@ let ui_tests =
           "buy";
           "upgrade";
           "train";
+          "fire";
+          "sell";
+          "price";
           "status";
           "save";
           "load";
@@ -222,6 +271,57 @@ let ui_tests =
           "next";
           "quit";
         ] );
+    ( "day report breaks down budget customers and critics" >:: fun _ ->
+      let t = Shop.new_game () in
+      let r = { report with budget_served = 2; critics_served = 1 } in
+      assert_contains (Ui.format_report r t)
+        "Turned away: 10\nGuests: 2 budget, 7 regular, 1 food critic\n";
+      let r = { report with critics_served = 2 } in
+      assert_contains (Ui.format_report r t)
+        "Guests: 0 budget, 8 regular, 2 food critics" );
+    ( "shop lists every dish's price and range" >:: fun _ ->
+      let t = ok (Shop.set_price "Fried Rice" 10 (Shop.new_game ())) in
+      assert_contains (Ui.format_shop t)
+        "Prices (price <dish> <amount>):\n\
+        \  Fried Rice: $10 (normally $8, can be $3-$16)" );
+    ( "shop offers nothing to sell back in a new game" >:: fun _ ->
+      assert_bool "Sell back shown"
+        (not (contains (Ui.format_shop (Shop.new_game ())) "Sell back")) );
+    ( "shop lists owned rooms and perks with their refunds" >:: fun _ ->
+      let t = ok (Shop.buy "Patio" (rich ())) in
+      let t = ok (Shop.buy "Cozy Decor" t) in
+      (* the Patio cost $250 and Cozy Decor $300 *)
+      assert_contains (Ui.format_shop t)
+        "Sell back:\n  Patio: +$125\n  Cozy Decor: +$150" );
+    ( "status lists rooms and perks once owned" >:: fun _ ->
+      let t = ok (Shop.buy "Big Kitchen" (rich ())) in
+      let t = ok (Shop.buy "Patio" t) in
+      assert_contains (Ui.format_status t)
+        "Rooms and perks:\n  Patio\n  Big Kitchen" );
+    ( "an automatic event says what happens" >:: fun _ ->
+      assert_equal
+        "\n\
+         Event: Rush Hour! A tour bus pulls up outside.\n\
+         Customers +40% today."
+        (Ui.format_event (Option.get (Events.find "Rush Hour")))
+        ~printer:Fun.id );
+    ( "a choice event numbers its choices from 1" >:: fun _ ->
+      assert_equal
+        "\n\
+         Event: Health Inspection! An inspector is coming by this afternoon.\n\
+         What do you do?\n\
+        \  1. Pay $50 for a deep clean (pay $50)\n\
+        \  2. Close for half the day to clean (customers -50% today)"
+        (Ui.format_event (Option.get (Events.find "Health Inspection")))
+        ~printer:Fun.id );
+    ( "a choice with no impacts says nothing happens" >:: fun _ ->
+      assert_contains
+        (Ui.format_event (Option.get (Events.find "Food Critic")))
+        "2. Treat them like any other guest (nothing happens)" );
+    ( "difficulty prompt shows each starting amount" >:: fun _ ->
+      List.iter
+        (assert_contains Ui.difficulty_prompt)
+        [ "1. Easy ($250"; "2. Normal ($100"; "3. Hard ($40" ] );
   ]
 
 (* ---------- Svg ---------- *)
@@ -235,6 +335,9 @@ let svg_tests =
       assert_bool "ends with </svg>" (String.ends_with ~suffix:"</svg>\n" svg);
       List.iter (assert_contains svg)
         [ "Cash: $100 | Seats: 20"; "Fried Rice ($8)"; "1. Line Cook" ] );
+    ( "restaurant picture lists owned perks" >:: fun _ ->
+      let t = ok (Shop.buy "Cozy Decor" (rich ())) in
+      assert_contains (Svg.restaurant t) "Cozy Decor" );
     ( "restaurant picture escapes special characters" >:: fun _ ->
       let mac : State.recipe =
         {
@@ -265,9 +368,131 @@ let svg_tests =
       assert_equal 1 (count svg "<rect") ~printer:pi );
   ]
 
+(* ---------- Day scene ---------- *)
+
+let day_report : Simulation.day_report =
+  { report with customers_arrived = 18; customers_served = 10; turned_away = 8 }
+
+let day_scene_tests =
+  [
+    ( "a day scene is a complete SVG with the day's details" >:: fun _ ->
+      let svg = Svg.day_scene day_report (Shop.new_game ()) in
+      assert_bool "starts with <svg" (String.starts_with ~prefix:"<svg" svg);
+      assert_bool "ends with </svg>" (String.ends_with ~suffix:"</svg>\n" svg);
+      List.iter (assert_contains svg)
+        [
+          ">Day 3<";
+          "10 of 18 customers served";
+          "Turned away: 8";
+          "Line Cook (skill 3)";
+          "Profit: $57";
+          "Cash: $100";
+          "Reputation: 43";
+        ] );
+    ( "seats are colored by who sat in them" >:: fun _ ->
+      (* 20 seats: 10 served, 8 seated but not served, 2 empty; plus one of each
+         color in the legend *)
+      let svg = Svg.day_scene day_report (Shop.new_game ()) in
+      assert_equal 11 (count svg "#3f8f5f") ~printer:pi;
+      assert_equal 9 (count svg "#e0912f") ~printer:pi;
+      assert_equal 3 (count svg "#dcdcdc") ~printer:pi;
+      List.iter (assert_contains svg) [ "served"; "not served"; "empty" ] );
+    ( "a huge dining room draws at most 96 seats" >:: fun _ ->
+      let t = State.init ~money:0 ~recipes:[] ~workers:[] ~base_seats:200 in
+      let svg = Svg.day_scene day_report t in
+      (* 10 served, 8 not served, 78 empty drawn, plus the legend *)
+      assert_equal 79 (count svg "#dcdcdc") ~printer:pi;
+      assert_contains svg "(+104 seats)" );
+    ( "more customers than seats fill every seat" >:: fun _ ->
+      (* a rush hour: 25 arrive for 20 seats and 10 are served *)
+      let r = { day_report with customers_arrived = 25 } in
+      let svg = Svg.day_scene r (Shop.new_game ()) in
+      assert_equal 11 (count svg "#e0912f") ~printer:pi;
+      assert_equal 1 (count svg "#dcdcdc") ~printer:pi );
+    ( "one figure outside for each customer turned away" >:: fun _ ->
+      let svg = Svg.day_scene day_report (Shop.new_game ()) in
+      assert_equal 8 (count svg "fill=\"#9a9a9a\"") ~printer:pi;
+      let crowd = { day_report with turned_away = 500 } in
+      let svg = Svg.day_scene crowd (Shop.new_game ()) in
+      assert_equal 40 (count svg "fill=\"#9a9a9a\"") ~printer:pi );
+    ( "the day's event is in the title" >:: fun _ ->
+      let svg =
+        Svg.day_scene ~event:"Rush Hour" day_report (Shop.new_game ())
+      in
+      assert_contains svg "Event: Rush Hour";
+      let quiet = Svg.day_scene day_report (Shop.new_game ()) in
+      assert_bool "event shown" (not (contains quiet "Event:")) );
+    ( "guests are broken down only on a mixed day" >:: fun _ ->
+      let svg = Svg.day_scene day_report (Shop.new_game ()) in
+      assert_bool "guests shown" (not (contains svg "Guests:"));
+      let r = { day_report with budget_served = 3; critics_served = 1 } in
+      assert_contains
+        (Svg.day_scene r (Shop.new_game ()))
+        "Guests: 3 budget, 1 critic" );
+    ( "a day in debt shows negative cash" >:: fun _ ->
+      let t = State.apply_profit (-150) (Shop.new_game ()) in
+      assert_contains (Svg.day_scene day_report t) "Cash: -$50" );
+  ]
+
+(* ---------- High score ---------- *)
+
+(* [with_file f] runs [f] on a fresh path that doesn't exist yet. *)
+let with_file f =
+  let path = Filename.temp_file "cooking_mamas" ".txt" in
+  Sys.remove path;
+  Fun.protect
+    ~finally:(fun () -> if Sys.file_exists path then Sys.remove path)
+    (fun () -> f path)
+
+let high_score_tests =
+  [
+    ( "no file means no high score" >:: fun _ ->
+      with_file (fun path -> assert_equal None (High_score.read path)) );
+    ( "write then read" >:: fun _ ->
+      with_file (fun path ->
+          assert_equal (Ok ()) (High_score.write path 1234);
+          assert_equal (Some 1234) (High_score.read path)) );
+    ( "a file that isn't a number is ignored" >:: fun _ ->
+      with_file (fun path ->
+          Out_channel.with_open_text path (fun oc -> output_string oc "lots\n");
+          assert_equal None (High_score.read path)) );
+    ( "is_new_best" >:: fun _ ->
+      assert_bool "first game" (High_score.is_new_best (-20) None);
+      assert_bool "higher" (High_score.is_new_best 501 (Some 500));
+      assert_bool "tie" (not (High_score.is_new_best 500 (Some 500)));
+      assert_bool "lower" (not (High_score.is_new_best 499 (Some 500))) );
+    ( "record keeps the best score" >:: fun _ ->
+      with_file (fun path ->
+          assert_equal (Ok None) (High_score.record path 800);
+          assert_equal (Ok (Some 800)) (High_score.record path 600);
+          assert_equal (Some 800) (High_score.read path);
+          assert_equal (Ok (Some 800)) (High_score.record path 950);
+          assert_equal (Some 950) (High_score.read path)) );
+    ( "record reports a file it can't write" >:: fun _ ->
+      let path = Filename.concat "no_such_folder_here" "high.txt" in
+      assert_bool "wrote" (Result.is_error (High_score.record path 10)) );
+    ( "announcing a first high score" >:: fun _ ->
+      assert_equal "New high score: $800!"
+        (Ui.format_high_score ~score:800 ~previous:None)
+        ~printer:Fun.id );
+    ( "announcing a beaten high score" >:: fun _ ->
+      assert_equal "New high score: $950! (the old one was $800)"
+        (Ui.format_high_score ~score:950 ~previous:(Some 800))
+        ~printer:Fun.id );
+    ( "announcing a standing high score" >:: fun _ ->
+      assert_equal "High score: $800 (this game: -$40)"
+        (Ui.format_high_score ~score:(-40) ~previous:(Some 800))
+        ~printer:Fun.id );
+  ]
+
 let () =
   run_test_tt_main
     ("interface"
     >::: [
-           "command" >::: parse_tests; "ui" >::: ui_tests; "svg" >::: svg_tests;
+           "command" >::: parse_tests;
+           "choice" >::: choice_tests;
+           "day scene" >::: day_scene_tests;
+           "high score" >::: high_score_tests;
+           "ui" >::: ui_tests;
+           "svg" >::: svg_tests;
          ])

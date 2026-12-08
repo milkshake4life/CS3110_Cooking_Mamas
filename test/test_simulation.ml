@@ -248,6 +248,203 @@ let reputation_tests =
       assert_equal 0 report.net_profit ~printer:pi );
   ]
 
+(* ---------- Prices ----------
+
+   The starting game sells Fried Rice (popularity 6) at its list price of $8.
+   [appeal] scales popularity by (2 * list - price) / list, rounded down, at
+   least 1. *)
+
+let start () = Shop.new_game ()
+let rich () = State.apply_profit 1000 (start ())
+let priced p t = ok (Shop.set_price "Fried Rice" p t)
+
+let rice_appeal t =
+  match Simulation.boosted_menu t with
+  | r :: _ -> r.popularity
+  | [] -> assert_failure "empty menu"
+
+let price_tests =
+  [
+    ( "list prices follow the catalog and upgrades" >:: fun _ ->
+      assert_equal 8 (Shop.list_price rice) ~printer:pi;
+      assert_equal 13 (Shop.list_price ramen) ~printer:pi;
+      (* level 3: 8 + 2 * 2 *)
+      assert_equal 12 (Shop.list_price { rice with level = 3 }) ~printer:pi;
+      (* a price the player set doesn't change the list price *)
+      assert_equal 8 (Shop.list_price { rice with price = 15 }) ~printer:pi );
+    ( "a recipe the shop doesn't sell lists at its own price" >:: fun _ ->
+      let toast = { rice with name = "Toast"; price = 5 } in
+      assert_equal 5 (Shop.list_price toast) ~printer:pi;
+      assert_equal 6 (appeal toast) ~printer:pi );
+    ( "price range is ingredient cost + 1 to twice the list price" >:: fun _ ->
+      assert_equal (3, 16) (Shop.price_range rice);
+      assert_equal (5, 26) (Shop.price_range ramen) );
+    ( "appeal at different prices" >:: fun _ ->
+      List.iter
+        (fun (price, expected) ->
+          assert_equal expected
+            (appeal { rice with price })
+            ~printer:pi ~msg:(pi price))
+        (* 6 * (16 - p) / 8 *)
+        [ (8, 6); (10, 4); (12, 3); (15, 1); (16, 1); (4, 9); (3, 9) ] );
+    ( "setting a price changes the menu" >:: fun _ ->
+      let t = ok (Shop.set_price " fried RICE " 10 (start ())) in
+      assert_equal [ 10 ]
+        (List.map (fun (r : recipe) -> r.price) (State.recipes t));
+      (* free *)
+      assert_equal 100 (State.money t) ~printer:pi;
+      assert_equal 4 (rice_appeal t) ~printer:pi );
+    ( "prices at the edges of the range are allowed" >:: fun _ ->
+      assert_equal 1 (rice_appeal (priced 16 (start ()))) ~printer:pi;
+      assert_equal 9 (rice_appeal (priced 3 (start ()))) ~printer:pi );
+    ( "prices outside the range are refused" >:: fun _ ->
+      let refused = Invalid_price { dish = "Fried Rice"; low = 3; high = 16 } in
+      assert_equal (Error refused) (Shop.set_price "Fried Rice" 2 (start ()));
+      assert_equal (Error refused) (Shop.set_price "fried rice" 17 (start ()));
+      assert_equal "Fried Rice must cost between $3 and $16."
+        (error_to_string refused) ~printer:Fun.id );
+    ( "only dishes on the menu can be priced" >:: fun _ ->
+      assert_equal (Error (Not_found "Ramen"))
+        (Shop.set_price "Ramen" 10 (start ())) );
+    ( "no pricing after the game ends" >:: fun _ ->
+      let rec finish t = if is_over t then t else finish (next_day t) in
+      assert_equal (Error Game_over)
+        (Shop.set_price "Fried Rice" 10 (finish (start ()))) );
+    ( "upgrading keeps the markup in step with the list price" >:: fun _ ->
+      let t = ok (Shop.upgrade "Fried Rice" (priced 10 (rich ()))) in
+      (* price 10 + 2 = 12; list 8 + 2 = 10; popularity 7: 7 * 8 / 10 = 5 *)
+      assert_equal [ 12 ]
+        (List.map (fun (r : recipe) -> r.price) (State.recipes t));
+      assert_equal 5 (rice_appeal t) ~printer:pi );
+    ( "a set price is saved and loaded" >:: fun _ ->
+      let t = priced 11 (start ()) in
+      assert_equal (Ok t) (of_string (to_string t)) );
+    ( "a higher price can earn more when the kitchen is full" >:: fun _ ->
+      (* $12: appeal 3, demand 9, all 9 served: revenue 108, tips 9, ingredients
+         18, wages 25. Nobody is turned away. *)
+      let _, r = simulate_day (priced 12 (start ())) in
+      assert_equal 9 r.customers_served ~printer:pi;
+      assert_equal 108 r.revenue ~printer:pi;
+      assert_equal 74 r.net_profit ~printer:pi;
+      assert_equal 0 r.turned_away ~printer:pi;
+      assert_equal 5 r.reputation_change ~printer:pi );
+    ( "a small markup still fills the kitchen" >:: fun _ ->
+      (* $10: appeal 4, demand 12, 10 served: revenue 100, tips 10, ingredients
+         20, wages 25; 2 turned away: reputation 5 - 1 *)
+      let _, r = simulate_day (priced 10 (start ())) in
+      assert_equal 65 r.net_profit ~printer:pi;
+      assert_equal 2 r.turned_away ~printer:pi;
+      assert_equal 4 r.reputation_change ~printer:pi );
+    ( "a discount brings crowds the kitchen can't serve" >:: fun _ ->
+      (* $4: appeal 9, demand 27, 20 seats, 10 served: revenue 40, tips 10,
+         ingredients 20, wages 25; 17 turned away: reputation 5 - 8 *)
+      let _, r = simulate_day (priced 4 (start ())) in
+      assert_equal 20 r.customers_arrived ~printer:pi;
+      assert_equal 5 r.net_profit ~printer:pi;
+      assert_equal (-3) r.reputation_change ~printer:pi );
+    ( "a specialist's bonus doesn't scare customers off" >:: fun _ ->
+      let t = ok (Shop.buy "Ramen" (rich ())) in
+      let t = ok (Shop.buy "Ramen Specialist" t) in
+      assert_equal [ 6; 7 ]
+        (List.map (fun (r : recipe) -> r.popularity) (boosted_menu t)) );
+  ]
+
+(* ---------- Customer types ----------
+
+   [two_dishes ()] is the starting game with Ramen added: popularity 6 + 7 = 13,
+   demand 39, 20 seats, and one cook serving 10. Regular customer n orders Fried
+   Rice ($8, $2 to make) for n mod 13 in 0-5 and Ramen ($13, $4 to make) for
+   6-12. The usual tip is $1. *)
+
+let two_dishes () = ok (Shop.buy "Ramen" (rich ()))
+let all kind _ = kind
+
+let customer_tests =
+  [
+    ( "rolls map to customer types" >:: fun _ ->
+      assert_equal
+        [ Budget; Budget; Regular; Regular; Critic; Critic ]
+        (List.map customer_of_roll [ 0; 24; 25; 89; 90; 99 ]) );
+    ( "unseeded days have only regulars" >:: fun _ ->
+      let _, r = simulate_day (two_dishes ()) in
+      assert_equal 0 r.budget_served ~printer:pi;
+      assert_equal 0 r.critics_served ~printer:pi );
+    ( "budget customers order the cheapest dish and don't tip" >:: fun _ ->
+      (* 10 Fried Rice: revenue 80, ingredients 20, tips 0, wages 25 *)
+      let _, r = simulate_day ~customers:(all Budget) (two_dishes ()) in
+      assert_equal 80 r.revenue ~printer:pi;
+      assert_equal 0 r.tips ~printer:pi;
+      assert_equal 35 r.net_profit ~printer:pi;
+      assert_equal 10 r.budget_served ~printer:pi );
+    ( "critics order the priciest dish and tip double" >:: fun _ ->
+      (* 10 Ramen: revenue 130, ingredients 40, tips 10 * 2, wages 25 *)
+      let _, r = simulate_day ~customers:(all Critic) (two_dishes ()) in
+      assert_equal 130 r.revenue ~printer:pi;
+      assert_equal 20 r.tips ~printer:pi;
+      assert_equal 85 r.net_profit ~printer:pi;
+      assert_equal 10 r.critics_served ~printer:pi );
+    ( "critics mark down an unskilled kitchen" >:: fun _ ->
+      (* +5 for serving, -14 for 29 turned away, -10 for 10 critics who find an
+         average skill of 3 *)
+      let t, r = simulate_day ~customers:(all Critic) (two_dishes ()) in
+      assert_equal (-19) r.reputation_change ~printer:pi;
+      assert_equal 31 (reputation t) ~printer:pi );
+    ( "critics reward a skilled kitchen" >:: fun _ ->
+      (* one Head Chef (speed 15, skill 9, wage 90): demand 18, 15 served, all
+         Fried Rice. Tips 2 * (9 / 2) = 8 each: revenue 120, tips 120,
+         ingredients 30, wages 90. Reputation +5, -1 for 3 turned away, +15. *)
+      let t =
+        init ~money:100 ~recipes:[ rice ] ~workers:[ chef ] ~base_seats:20
+      in
+      let _, r = simulate_day ~customers:(all Critic) t in
+      assert_equal 120 r.tips ~printer:pi;
+      assert_equal 120 r.net_profit ~printer:pi;
+      assert_equal 19 r.reputation_change ~printer:pi );
+    ( "a mixed crowd" >:: fun _ ->
+      (* customer 0 is budget (Fried Rice, no tip), 1 is a critic (Ramen, $2
+         tip), and 2-9 are regulars: 2-5 Fried Rice and 6-9 Ramen. Revenue 8 +
+         13 + 4 * 8 + 4 * 13 = 105; ingredients 2 + 4 + 4 * 2 + 4 * 4 = 30; tips
+         0 + 2 + 8 = 10; wages 25. *)
+      let customers = function
+        | 0 -> Budget
+        | 1 -> Critic
+        | _ -> Regular
+      in
+      let _, r = simulate_day ~customers (two_dishes ()) in
+      assert_equal 105 r.revenue ~printer:pi;
+      assert_equal 30 r.ingredient_costs ~printer:pi;
+      assert_equal 10 r.tips ~printer:pi;
+      assert_equal 60 r.net_profit ~printer:pi;
+      assert_equal 1 r.budget_served ~printer:pi;
+      assert_equal 1 r.critics_served ~printer:pi );
+    ( "ties go to the first dish on the menu" >:: fun _ ->
+      (* Ramen priced at $8 too: budget and critic both pick Fried Rice, which
+         costs $2 to make *)
+      let t = ok (Shop.set_price "Ramen" 8 (two_dishes ())) in
+      let ingredients kind =
+        (snd (simulate_day ~customers:(all kind) t)).ingredient_costs
+      in
+      assert_equal 20 (ingredients Budget) ~printer:pi;
+      assert_equal 20 (ingredients Critic) ~printer:pi );
+    ( "seeded days mix customers in about the right proportions" >:: fun _ ->
+      (* 300 starting days of 10 served each: 3000 customers *)
+      let budget = ref 0 and critics = ref 0 in
+      for seed = 1 to 300 do
+        let _, r = simulate_day ~seed (start ()) in
+        budget := !budget + r.budget_served;
+        critics := !critics + r.critics_served
+      done;
+      assert_bool
+        (Printf.sprintf "budget %d" !budget)
+        (!budget > 600 && !budget < 900);
+      assert_bool
+        (Printf.sprintf "critics %d" !critics)
+        (!critics > 210 && !critics < 390) );
+    ( "the same seed brings the same customers" >:: fun _ ->
+      let day () = snd (simulate_day ~seed:7 (two_dishes ())) in
+      assert_equal (day ()) (day ()) );
+  ]
+
 let () =
   run_test_tt_main
     ("simulation"
@@ -256,4 +453,6 @@ let () =
            "scaling" >::: scaling_tests;
            "other" >::: other_tests;
            "reputation" >::: reputation_tests;
+           "prices" >::: price_tests;
+           "customers" >::: customer_tests;
          ])

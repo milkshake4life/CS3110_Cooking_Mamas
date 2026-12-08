@@ -15,6 +15,17 @@ type worker = {
   wage : int;
 }
 
+type perk_bonus =
+  | Tip_bonus of int
+  | Speed_bonus of int
+  | Price_bonus of string * int
+
+type perk = {
+  name : string;
+  bonus : perk_bonus;
+  upkeep : int;
+}
+
 type room = {
   name : string;
   seats : int;
@@ -27,14 +38,14 @@ let max_skill = 10
 (* ---------- Game state ---------- *)
 
 (* AF: a record [{ day; money; reputation; days_in_debt; recipes; workers;
-   rooms; base_seats }] is the game on day [day], with the player holding
+   rooms; perks; base_seats }] is the game on day [day], with the player holding
    [money] dollars, a restaurant with reputation [reputation] that has ended the
-   last [days_in_debt] days in debt, the menu [recipes], staff [workers], and
-   built [rooms] (each list in the order items were added), and [base_seats]
-   seats before rooms. RI: [1 <= day <= total_days + 1]; [0 <= reputation <=
-   max_reputation]; [0 <= days_in_debt <= bankruptcy_days]; [base_seats >= 0];
-   recipe names are unique ignoring case; room names are unique ignoring
-   case. *)
+   last [days_in_debt] days in debt, the menu [recipes], staff [workers], built
+   [rooms], and owned [perks] (each list in the order items were added), and
+   [base_seats] seats before rooms. RI: [1 <= day <= total_days + 1]; [0 <=
+   reputation <= max_reputation]; [0 <= days_in_debt <= bankruptcy_days];
+   [base_seats >= 0]; recipe names are unique ignoring case; room names are
+   unique ignoring case; perk names are unique ignoring case. *)
 type t = {
   day : int;
   money : int;
@@ -43,6 +54,7 @@ type t = {
   recipes : recipe list;
   workers : worker list;
   rooms : room list;
+  perks : perk list;
   base_seats : int;
 }
 
@@ -59,6 +71,11 @@ type error =
   | Already_owned of string
   | Not_found of string
   | Game_over
+  | Invalid_price of {
+      dish : string;
+      low : int;
+      high : int;
+    }
 
 let error_to_string = function
   | Insufficient_funds { cost; money } ->
@@ -67,10 +84,13 @@ let error_to_string = function
   | Already_owned name -> Printf.sprintf "You already have %s." name
   | Not_found name -> Printf.sprintf "Couldn't find %s." name
   | Game_over -> "The game is over."
+  | Invalid_price { dish; low; high } ->
+      Printf.sprintf "%s must cost between $%d and $%d." dish low high
 
 let normalize s = String.lowercase_ascii (String.trim s)
 let recipe_name (r : recipe) = r.name
 let room_name (r : room) = r.name
+let perk_name (p : perk) = p.name
 let same_name a b = normalize a = normalize b
 
 let has_duplicate_names names =
@@ -94,6 +114,7 @@ let init ~money ~recipes ~workers ~base_seats =
     recipes;
     workers;
     rooms = [];
+    perks = [];
     base_seats;
   }
 
@@ -104,10 +125,15 @@ let money t = t.money
 let recipes t = t.recipes
 let workers t = t.workers
 let rooms t = t.rooms
+let perks t = t.perks
 let sum f l = List.fold_left (fun acc x -> acc + f x) 0 l
 let seats t = t.base_seats + sum (fun (r : room) -> r.seats) t.rooms
 let daily_wages t = sum (fun (w : worker) -> w.wage) t.workers
-let daily_upkeep t = sum (fun (r : room) -> r.upkeep) t.rooms
+
+let daily_upkeep t =
+  sum (fun (r : room) -> r.upkeep) t.rooms
+  + sum (fun (p : perk) -> p.upkeep) t.perks
+
 let daily_fixed_costs t = daily_wages t + daily_upkeep t
 
 let has_recipe name t =
@@ -115,6 +141,9 @@ let has_recipe name t =
 
 let has_room name t =
   List.exists (fun r -> same_name (room_name r) name) t.rooms
+
+let has_perk name t =
+  List.exists (fun p -> same_name (perk_name p) name) t.perks
 
 let reputation t = t.reputation
 let days_in_debt t = t.days_in_debt
@@ -151,6 +180,31 @@ let add_room (r : room) t =
       if has_room r.name t then Error (Already_owned r.name)
       else Ok { t with rooms = t.rooms @ [ r ] })
 
+let add_perk (p : perk) t =
+  unless_over t (fun () ->
+      if has_perk p.name t then Error (Already_owned p.name)
+      else Ok { t with perks = t.perks @ [ p ] })
+
+let fire i t =
+  unless_over t (fun () ->
+      if i < 0 || i >= List.length t.workers then
+        Error (Not_found (Printf.sprintf "worker #%d" (i + 1)))
+      else Ok { t with workers = List.filteri (fun j _ -> j <> i) t.workers })
+
+let remove_room name t =
+  unless_over t (fun () ->
+      if not (has_room name t) then Error (Not_found (String.trim name))
+      else
+        let keep r = not (same_name (room_name r) name) in
+        Ok { t with rooms = List.filter keep t.rooms })
+
+let remove_perk name t =
+  unless_over t (fun () ->
+      if not (has_perk name t) then Error (Not_found (String.trim name))
+      else
+        let keep p = not (same_name (perk_name p) name) in
+        Ok { t with perks = List.filter keep t.perks })
+
 let update_recipe name f t =
   unless_over t (fun () ->
       if not (has_recipe name t) then Error (Not_found name)
@@ -184,6 +238,10 @@ let update_reputation ~served ~turned_away t =
         clamp 0 max_reputation
           (t.reputation + reputation_change ~served ~turned_away);
     }
+
+let adjust_reputation n t =
+  if is_over t then t
+  else { t with reputation = clamp 0 max_reputation (t.reputation + n) }
 
 let apply_profit p t = if is_over t then t else { t with money = t.money + p }
 
@@ -223,6 +281,15 @@ let to_string t =
         (fun (r : room) ->
           Printf.sprintf "room %S %d %d" r.name r.seats r.upkeep)
         t.rooms
+    @ List.map
+        (fun (p : perk) ->
+          match p.bonus with
+          | Tip_bonus n -> Printf.sprintf "perk %S tips %d %d" p.name n p.upkeep
+          | Speed_bonus n ->
+              Printf.sprintf "perk %S speed %d %d" p.name n p.upkeep
+          | Price_bonus (dish, n) ->
+              Printf.sprintf "perk %S price %S %d %d" p.name dish n p.upkeep)
+        t.perks
   in
   String.concat "\n" lines ^ "\n"
 
@@ -232,6 +299,7 @@ type line =
   | Recipe_line of recipe
   | Worker_line of worker
   | Room_line of room
+  | Perk_line of perk
 
 let number_keys = [ "day"; "money"; "reputation"; "debt"; "seats" ]
 
@@ -254,6 +322,17 @@ let parse_line s =
   | "room" ->
       try_scan "room %S %d %d%!" (fun name seats upkeep ->
           Room_line { name; seats; upkeep })
+  | "perk" ->
+      let perk name bonus upkeep = Perk_line { name; bonus; upkeep } in
+      List.find_map Fun.id
+        [
+          try_scan "perk %S tips %d %d%!" (fun name n upkeep ->
+              perk name (Tip_bonus n) upkeep);
+          try_scan "perk %S speed %d %d%!" (fun name n upkeep ->
+              perk name (Speed_bonus n) upkeep);
+          try_scan "perk %S price %S %d %d%!" (fun name dish n upkeep ->
+              perk name (Price_bonus (dish, n)) upkeep);
+        ]
   | key when List.mem key number_keys ->
       try_scan "%s %d%!" (fun key n -> Number (key, n))
   | _ -> None
@@ -271,6 +350,8 @@ let check_invariants t =
     fail "duplicate recipe names"
   else if has_duplicate_names (List.map room_name t.rooms) then
     fail "duplicate room names"
+  else if has_duplicate_names (List.map perk_name t.perks) then
+    fail "duplicate perk names"
   else Ok t
 
 let of_string s =
@@ -283,22 +364,33 @@ let of_string s =
   | [] -> Error "empty save file"
   | (_, header) :: rest when header = save_header -> (
       (* Fold every line into the numbers seen and the items in order. *)
-      let rec go nums recipes workers rooms = function
-        | [] -> Ok (nums, List.rev recipes, List.rev workers, List.rev rooms)
+      let rec go nums recipes workers rooms perks = function
+        | [] ->
+            Ok
+              ( nums,
+                List.rev recipes,
+                List.rev workers,
+                List.rev rooms,
+                List.rev perks )
         | (n, l) :: rest -> (
             match parse_line l with
             | None -> Error (Printf.sprintf "line %d: can't read %S" n l)
             | Some (Number (key, v)) ->
                 if List.mem_assoc key nums then
                   Error (Printf.sprintf "line %d: %s appears twice" n key)
-                else go ((key, v) :: nums) recipes workers rooms rest
-            | Some (Recipe_line r) -> go nums (r :: recipes) workers rooms rest
-            | Some (Worker_line w) -> go nums recipes (w :: workers) rooms rest
-            | Some (Room_line r) -> go nums recipes workers (r :: rooms) rest)
+                else go ((key, v) :: nums) recipes workers rooms perks rest
+            | Some (Recipe_line r) ->
+                go nums (r :: recipes) workers rooms perks rest
+            | Some (Worker_line w) ->
+                go nums recipes (w :: workers) rooms perks rest
+            | Some (Room_line r) ->
+                go nums recipes workers (r :: rooms) perks rest
+            | Some (Perk_line p) ->
+                go nums recipes workers rooms (p :: perks) rest)
       in
-      match go [] [] [] [] rest with
+      match go [] [] [] [] [] rest with
       | Error _ as e -> e
-      | Ok (nums, recipes, workers, rooms) -> (
+      | Ok (nums, recipes, workers, rooms, perks) -> (
           match
             List.find_opt (fun k -> not (List.mem_assoc k nums)) number_keys
           with
@@ -314,6 +406,7 @@ let of_string s =
                   recipes;
                   workers;
                   rooms;
+                  perks;
                   base_seats = get "seats";
                 }))
   | _ -> Error "not a Cooking Mamas save file"

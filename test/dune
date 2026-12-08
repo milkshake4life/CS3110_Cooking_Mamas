@@ -4,5 +4,6 @@
   test_state
   test_simulation
   test_integration
-  test_interface)
+  test_interface
+  test_events)
  (libraries cooking_mamas ounit2))

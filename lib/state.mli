@@ -5,7 +5,7 @@
     that other modules can only change it through the operations below, which
     keep it valid (see the invariants on [t]).
 
-    Note on [name]: all three item records have a field called [name]. OCaml
+    Note on [name]: all four item records have a field called [name]. OCaml
     picks the last-defined type ([room]) when it can't tell which one you mean,
     so annotate the type when reading [name], e.g. [fun (r : recipe) -> r.name].
 *)
@@ -28,6 +28,22 @@ type worker = {
   wage : int;  (** paid every day *)
 }
 (** A worker in the kitchen. *)
+
+(** What a perk does while the restaurant owns it. *)
+type perk_bonus =
+  | Tip_bonus of int  (** every dish served earns this many dollars more *)
+  | Speed_bonus of int
+      (** the staff's total speed rises by this percent, rounded down *)
+  | Price_bonus of string * int
+      (** the named dish sells for this many dollars more *)
+
+type perk = {
+  name : string;
+  bonus : perk_bonus;
+  upkeep : int;  (** paid every day *)
+}
+(** A lasting improvement, such as decor or a specialist chef. [Simulation]
+    applies its bonus every day while it is owned. *)
 
 type room = {
   name : string;
@@ -56,6 +72,7 @@ type t
     - [0 <= days_in_debt t <= bankruptcy_days].
     - Menu recipes have unique names (compared ignoring case).
     - Rooms have unique names (compared ignoring case).
+    - Perks have unique names (compared ignoring case).
     - Workers may repeat (you can hire two Line Cooks), so they are identified
       by their position in [workers t].
     - Money only goes down through [spend] (which refuses to overspend) or
@@ -85,6 +102,11 @@ type error =
   | Not_found of string
       (** No owned recipe has that name, or no worker is at that index. *)
   | Game_over  (** The action was attempted after the last day. *)
+  | Invalid_price of {
+      dish : string;
+      low : int;
+      high : int;
+    }  (** A dish's price was set outside [low..high]. *)
 
 val error_to_string : error -> string
 (** [error_to_string e] is a short message for the player describing [e]. *)
@@ -121,8 +143,11 @@ val seats : t -> int
 val daily_wages : t -> int
 (** [daily_wages t] is the sum of every worker's wage. *)
 
+val perks : t -> perk list
+(** [perks t] is the owned perks, in the order they were bought. *)
+
 val daily_upkeep : t -> int
-(** [daily_upkeep t] is the sum of every room's upkeep. *)
+(** [daily_upkeep t] is the sum of every room's and every perk's upkeep. *)
 
 val daily_fixed_costs : t -> int
 (** [daily_fixed_costs t] is [daily_wages t + daily_upkeep t]: what the
@@ -135,6 +160,10 @@ val has_recipe : string -> t -> bool
 val has_room : string -> t -> bool
 (** [has_room name t] is whether a room called [name] (ignoring case and
     surrounding whitespace) is built. *)
+
+val has_perk : string -> t -> bool
+(** [has_perk name t] is whether a perk called [name] (ignoring case and
+    surrounding whitespace) is owned. *)
 
 val reputation : t -> int
 (** [reputation t] is the restaurant's reputation, from 0 to [max_reputation].
@@ -190,6 +219,24 @@ val add_room : room -> t -> (t, error) result
 (** [add_room r t] adds [r] to the built rooms, or is [Error (Already_owned _)]
     if a room with the same name is already built. Does not charge money. *)
 
+val add_perk : perk -> t -> (t, error) result
+(** [add_perk p t] adds [p] to the owned perks, or is [Error (Already_owned _)]
+    if a perk with the same name is already owned. Does not charge money. *)
+
+val fire : int -> t -> (t, error) result
+(** [fire i t] removes the [i]th worker (0-based), keeping the others in order,
+    or is [Error (Not_found _)] if there is no such worker. *)
+
+val remove_room : string -> t -> (t, error) result
+(** [remove_room name t] removes the built room called [name] (ignoring case and
+    surrounding whitespace), or is [Error (Not_found name)]. Does not refund
+    money; see [Shop.sell]. *)
+
+val remove_perk : string -> t -> (t, error) result
+(** [remove_perk name t] removes the owned perk called [name] (ignoring case and
+    surrounding whitespace), or is [Error (Not_found name)]. Does not refund
+    money; see [Shop.sell]. *)
+
 val update_recipe : string -> (recipe -> recipe) -> t -> (t, error) result
 (** [update_recipe name f t] replaces the menu recipe called [name] with [f r],
     keeping its place on the menu, or is [Error (Not_found name)]. Requires: [f]
@@ -204,6 +251,11 @@ val update_reputation : served:int -> turned_away:int -> t -> t
     [reputation_change ~served ~turned_away] to the reputation, keeping it in
     [0..max_reputation]. Intended for the simulation's end-of-day result.
     Returns [t] unchanged once [is_over t]. *)
+
+val adjust_reputation : int -> t -> t
+(** [adjust_reputation n t] adds [n] (negative to lower it) to the reputation,
+    keeping it in [0..max_reputation]. Used for food critics' verdicts. Returns
+    [t] unchanged once [is_over t]. *)
 
 val apply_profit : int -> t -> t
 (** [apply_profit p t] adds the day's net profit [p] (negative for a loss) to
@@ -220,8 +272,11 @@ val next_day : t -> t
 val to_string : t -> string
 (** [to_string t] is [t] as text in the save-file format: a header line, one
     line per number ([day], [money], [reputation], [debt], [seats]), then one
-    line per recipe, worker, and room in order. Names are quoted OCaml-style, so
-    any name can be saved. Example line: [recipe "Fried Rice" 2 8 6 1]. *)
+    line per recipe, worker, room, and perk in order. Names are quoted
+    OCaml-style, so any name can be saved. Example lines:
+    [recipe "Fried Rice" 2 8 6 1] and
+    [perk "Ramen Specialist" price "Ramen" 4 15]. Saves from before perks
+    existed still load, with no perks. *)
 
 val of_string : string -> (t, string) result
 (** [of_string s] is the game saved in [s] by [to_string], so

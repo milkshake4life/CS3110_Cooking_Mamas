@@ -19,5 +19,23 @@ val format_game_over : State.t -> string
     days played, or bankruptcy), final cash, the value of items owned, the final
     score ([Shop.score]), and reputation. *)
 
+val format_event : Events.event -> string
+(** [format_event e] formats [e] for the start of a day: its name and
+    description, then what happens, or a numbered list of choices (from 1) when
+    the player must choose. *)
+
+val difficulty_prompt : string
+(** [difficulty_prompt] asks the player to pick a difficulty. *)
+
+val choice_help : int -> string
+(** [choice_help count] asks for a choice number again, e.g.
+    ["Enter a number from 1 to 2."]. *)
+
+val format_high_score : score:int -> previous:int option -> string
+(** [format_high_score ~score ~previous] announces how this game's final [score]
+    compares with the high score [previous] before it: a new high score if
+    [High_score.is_new_best score previous], otherwise the standing high score.
+*)
+
 val help : string
 (** [help] lists the commands accepted at the shop prompt. *)
