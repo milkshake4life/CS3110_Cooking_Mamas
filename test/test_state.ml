@@ -594,13 +594,14 @@ let removal_tests =
 
 let difficulty_tests =
   [
-    ( "a new game is Normal" >:: fun _ ->
-      assert_equal Normal (difficulty start) );
+    ("new game is Normal" >:: fun _ -> assert_equal Normal (difficulty start));
     ( "set_difficulty changes only the difficulty" >:: fun _ ->
       let t = set_difficulty Hard start in
       assert_equal Hard (difficulty t);
       assert_equal (money start) (money t) ~printer:pi;
-      assert_equal (to_string start ^ "") (to_string (set_difficulty Normal t))
+      assert_equal
+        (to_string start ^ "")
+        (to_string (set_difficulty Normal t))
         ~printer:Fun.id );
     ( "Shop.new_game records the difficulty" >:: fun _ ->
       assert_equal Hard (difficulty (Shop.new_game ~difficulty:Hard ()));
@@ -647,17 +648,20 @@ let difficulty_tests =
     ( "an older save without a difficulty line loads as Normal" >:: fun _ ->
       (* the exact text a save had before difficulty was added *)
       let old =
-        "cooking-mamas-save 1\nday 3\nmoney 70\nreputation 52\ndebt 0\n\
-         seats 20\nrecipe \"Fried Rice\" 2 8 6 1\n\
+        "cooking-mamas-save 1\n\
+         day 3\n\
+         money 70\n\
+         reputation 52\n\
+         debt 0\n\
+         seats 20\n\
+         recipe \"Fried Rice\" 2 8 6 1\n\
          worker \"Line Cook\" 10 3 25\n"
       in
       let t = ok_load old in
       assert_equal Normal (difficulty t);
       assert_equal 3 (day t) ~printer:pi );
     ( "a repeated difficulty is rejected" >:: fun _ ->
-      let text =
-        to_string (set_difficulty Hard start) ^ "difficulty easy\n"
-      in
+      let text = to_string (set_difficulty Hard start) ^ "difficulty easy\n" in
       assert_equal "line 10: difficulty appears twice" (load_error text)
         ~printer:Fun.id );
     ( "an unknown difficulty is rejected" >:: fun _ ->

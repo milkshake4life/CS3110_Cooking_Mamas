@@ -76,9 +76,9 @@ let rec choose (choices : Events.choice list) state =
           choose choices state)
 
 (* [start_day state] rolls today's random event, if any, for the game's
-   difficulty (which a loaded save may have changed), and resolves it. It is
-   the state, the modifier for today's simulation, and the event's name, or
-   [None] if input ends. *)
+   difficulty (which a loaded save may have changed), and resolves it. It is the
+   state, the modifier for today's simulation, and the event's name, or [None]
+   if input ends. *)
 let start_day state =
   let day = State.day state in
   match Events.roll (State.difficulty state) ~day (Random.get_state ()) with

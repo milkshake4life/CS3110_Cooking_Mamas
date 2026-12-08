@@ -48,10 +48,11 @@ type difficulty =
    last [days_in_debt] days in debt, the menu [recipes], staff [workers], built
    [rooms], and owned [perks] (each list in the order items were added), and
    [base_seats] seats before rooms, played on [difficulty].
-   RI: [1 <= day <= total_days + 1]; [0 <= reputation <= max_reputation];
-   [0 <= days_in_debt <= bankruptcy_days]; [base_seats >= 0]; recipe names are
-   unique ignoring case; room names are unique ignoring case; perk names are
-   unique ignoring case. *)
+
+   RI: [1 <= day <= total_days + 1]; [0 <= reputation <= max_reputation]; [0 <=
+   days_in_debt <= bankruptcy_days]; [base_seats >= 0]; recipe names are unique
+   ignoring case; room names are unique ignoring case; perk names are unique
+   ignoring case. *)
 type t = {
   day : int;
   money : int;
@@ -384,8 +385,8 @@ let of_string s =
   match lines with
   | [] -> Error "empty save file"
   | (_, header) :: rest when header = save_header -> (
-      (* Fold every line into the numbers seen, the difficulty (if any), and
-         the items in order. *)
+      (* Fold every line into the numbers seen, the difficulty (if any), and the
+         items in order. *)
       let rec go nums diff recipes workers rooms perks = function
         | [] ->
             Ok

@@ -58,11 +58,16 @@ total):
 ### Test coverage (optional, needs `bisect_ppx`)
 
     find . -name '*.coverage' -delete
-    dune test --instrument-with bisect_ppx --force
+    BISECT_FILE=$PWD/bisect dune test --instrument-with bisect_ppx --force
     bisect-ppx-report html
     bisect-ppx-report summary --per-file
 
-Open `_coverage/index.html` in a browser to see which lines the tests reach.
+The `BISECT_FILE=$PWD/bisect` part matters: without it, dune runs the tests in
+its build folder and the coverage files never reach the project root, so
+`bisect-ppx-report` stops with `no *.coverage files found`. With it, the tests
+write `bisect*.coverage` files into the project root, and the summary should end
+with a project coverage of about 98%. Open `_coverage/index.html` in a browser
+to see which lines the tests reach.
 
 ## 5. Play the game
 
@@ -167,11 +172,17 @@ whether it's a new high score, then open `profit.svg` in a browser.
 
 ## Installation check by a teammate
 
-<!-- Fill in after a teammate other than the author follows these
-instructions on a fresh clone and a fresh opam switch. -->
+Colin Park followed these instructions on a fresh clone of the repository and
+a fresh opam switch (`cooking-mamas`, created as in step 1).
 
-- **Tester:** _name_
-- **Operating system:** _e.g. macOS 15.1 / Ubuntu 24.04 / Windows 11 + WSL_
-- **OCaml version:** _output of `ocaml -version`_
-- **Result and fixes made:** _what worked, and anything you had to change in
-  these instructions_
+- **Tester:** Colin Park (cjp277)
+- **Operating system:** macOS 26.5.1
+- **OCaml version:** The OCaml toplevel, version 5.3.0 (dune 3.24.2,
+  opam 2.5.0)
+- **Result and fixes made:** Every step worked as written: the switch and
+  packages installed, `dune build` printed nothing, `dune test` printed `OK`
+  six times, and the example produced each message it describes, including
+  loading the Normal save from inside a new Easy game. The one fix was to the
+  coverage commands: without `BISECT_FILE=$PWD/bisect`, `bisect-ppx-report`
+  found no coverage files, so we added it and the explanation above. With it,
+  coverage was 98.5%.

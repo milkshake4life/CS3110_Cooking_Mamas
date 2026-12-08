@@ -124,9 +124,9 @@ val init :
   money:int -> recipes:recipe list -> workers:worker list -> base_seats:int -> t
 (** [init ~money ~recipes ~workers ~base_seats] is a new [Normal] game on day 1
     with [initial_reputation] and no days in debt. The caller supplies the
-    starting setup (normally from [Shop]), since [State] can't depend on
-    [Shop]. Raises: [Invalid_argument] if [money < 0], [base_seats < 0], or two
-    recipes share a name. *)
+    starting setup (normally from [Shop]), since [State] can't depend on [Shop].
+    Raises: [Invalid_argument] if [money < 0], [base_seats < 0], or two recipes
+    share a name. *)
 
 (** {2 Reading the state} *)
 

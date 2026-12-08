@@ -43,3 +43,29 @@ files (`lib/state.ml(i)`, `lib/shop.ml(i)`, and `bin/main.ml`), the
 State-level tests for perks, firing, removing items, reputation adjustments,
 and difficulty in `test/test_state.ml`, and the updated `INSTALL.md` and
 `README.md`. The `INSTALL.md` example was run to confirm its output.
+
+MS3 features (December 7, commit `8915192`), written by Colin Park with help
+from Claude (Anthropic): random events in `lib/events.ml(i)`; perks, firing,
+selling, difficulty levels, and player-set prices in `lib/shop.ml(i)`, with the
+perk storage, removal, and save lines they need in `lib/state.ml(i)`; customer
+types (budget, regular, food critic) and the price and perk effects in
+`lib/simulation.ml(i)`; the per-day scene in `lib/svg.ml(i)`; the saved high
+score in `lib/high_score.ml(i)`; the event-choice prompt in
+`lib/command.ml(i)`; the matching text in `lib/ui.ml(i)` and `bin/main.ml`;
+and `test/test_events.ml` plus new tests in `test/test_cooking_mamas.ml`,
+`test/test_simulation.ml`, and `test/test_interface.ml`.
+
+The expected test values were worked out from the game's rules, with the
+working in the test comments, rather than copied from the code's output.
+Perk prices and the difficulty levels were checked with a throwaway balance
+bot that played seeded 15-day games through the library (averaging about
+9,200 / 5,700 / 3,400 on Easy / Normal / Hard before price setting). Full games
+were also played through `bin/main.exe`, and the generated `today.svg` was
+viewed. These checks caught several problems that were fixed before the
+commit: `effect` is a keyword in OCaml 5.3 and couldn't be used as a name;
+decor that raised popularity and events that changed demand did nothing,
+because seats and staff, not demand, almost always limit sales, so decor now
+adds tips and events change arriving customers after the seat limit; and the
+SVG's first chef icon was invisible against its background. Colin Park
+reviewed this code and its tests himself after it was written and is
+responsible for it.
