@@ -31,6 +31,19 @@ let rec shop state =
       | Command.Help ->
           print_endline Ui.help;
           shop state
+      | Command.Save ->
+          (match State.save Command.save_file state with
+          | Ok () -> Printf.printf "Saved to %s\n" Command.save_file
+          | Error message -> Printf.printf "Could not save: %s\n" message);
+          shop state
+      | Command.Load -> (
+          match State.load Command.save_file with
+          | Ok loaded ->
+              Printf.printf "Loaded %s\n" Command.save_file;
+              shop loaded
+          | Error message ->
+              Printf.printf "Could not load: %s\n" message;
+              shop state)
       | Command.Status ->
           print_endline (Ui.format_status state);
           write_svg "restaurant.svg" (Svg.restaurant state);
@@ -47,7 +60,7 @@ let rec play history state =
   let history = (report.day, report.net_profit) :: history in
   print_endline (Ui.format_report report updated);
   if State.is_over updated then (
-    Printf.printf "\nGame over. Final cash: $%d\n" (State.money updated);
+    print_endline (Ui.format_game_over updated);
     write_svg "restaurant.svg" (Svg.restaurant updated);
     write_svg "profit.svg" (Svg.profit_chart (List.rev history)))
   else

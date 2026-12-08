@@ -6,6 +6,9 @@ type day_report = {
   day : int;
   customers_arrived : int;
   customers_served : int;
+  turned_away : int;
+      (** customers who wanted to come but weren't served, for lack of seats or
+          staff: demand minus served *)
   revenue : int;  (** sale prices of every dish served *)
   tips : int;  (** quality bonus from worker skill; see [tip_per_dish] *)
   ingredient_costs : int;
@@ -13,6 +16,9 @@ type day_report = {
   upkeep : int;
   net_profit : int;
       (** [revenue + tips - ingredient_costs - wages - upkeep] *)
+  reputation : int;  (** reputation at the end of the day *)
+  reputation_change : int;
+      (** how much reputation moved today, after clamping to its range *)
 }
 (** Summary of what happened during a single simulated day. *)
 
@@ -32,13 +38,17 @@ val simulate_day : ?seed:int -> State.t -> State.t * day_report
 
     How a day works:
     - Demand is [demand_per_popularity] times the menu's total popularity
-      (0 with an empty menu). With [~seed], demand varies randomly by up to 10%
-      (rounded down) either way; without it there is no variance, so tests are
-      exact.
+      (0 with an empty menu), scaled by reputation with [State.apply_reputation].
+      With [~seed], demand then varies randomly by up to 10% (rounded down)
+      either way; without it there is no variance, so tests are exact.
     - Customers arriving is demand, capped by [State.seats t].
     - Customers served is arrivals, capped by the workers' total speed.
     - Customer [n] (counting from 0) orders by walking the menu in order, with
       each recipe taking [popularity] of every [total popularity] customers.
+    - Afterwards, the profit is added with [State.apply_profit], reputation is
+      updated with [State.update_reputation] (everyone in demand who wasn't
+      served counts as turned away), and [State.next_day] ends the day, which
+      may count a day in debt.
 
     Once [State.is_over t], it returns [t] unchanged and a report for day
-    [State.day t] with every number 0. *)
+    [State.day t] with every number 0 except [reputation]. *)

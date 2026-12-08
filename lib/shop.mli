@@ -89,3 +89,20 @@ val train : int -> State.t -> (State.t, State.error) result
     in [State.workers t] order) with [train_worker w].
     Errors: [Game_over] after the last day (checked first); [Not_found] if there
     is no [i]th worker; [Insufficient_funds]. *)
+
+(** {1 End-of-game score} *)
+
+val resale_value : item -> int
+(** [resale_value item] is half of the catalog price of the catalog item with
+    [item]'s name and kind (rounded down), or 0 if the catalog doesn't sell it
+    (such as the starting Fried Rice). Upgrades and training don't add value.
+    Example: the Patio costs $250, so it is worth $125. *)
+
+val asset_value : State.t -> int
+(** [asset_value t] is the total [resale_value] of every recipe, worker, and
+    room the restaurant owns. The starting game owns Fried Rice ($0) and one
+    Line Cook (half of $100), so it is worth $50. *)
+
+val score : State.t -> int
+(** [score t] is [State.money t + asset_value t]: cash plus the value of what
+    the restaurant owns. This is the final score shown when the game ends. *)

@@ -5,12 +5,15 @@ type day_report = {
   day : int;
   customers_arrived : int;
   customers_served : int;
+  turned_away : int;
   revenue : int;
   tips : int;
   ingredient_costs : int;
   wages : int;
   upkeep : int;
   net_profit : int;
+  reputation : int;
+  reputation_change : int;
 }
 
 let total_worker_speed (workers : worker list) : int =
@@ -52,17 +55,21 @@ let empty_report day =
     day;
     customers_arrived = 0;
     customers_served = 0;
+    turned_away = 0;
     revenue = 0;
     tips = 0;
     ingredient_costs = 0;
     wages = 0;
     upkeep = 0;
     net_profit = 0;
+    reputation = 0;
+    reputation_change = 0;
   }
 
 let simulate_day ?seed (t : State.t) : State.t * day_report =
   let day = State.day t in
-  if State.is_over t then (t, empty_report day)
+  if State.is_over t then
+    (t, { (empty_report day) with reputation = State.reputation t })
   else
     let capacity = State.seats t in
     let recipes = State.recipes t in
@@ -73,8 +80,10 @@ let simulate_day ?seed (t : State.t) : State.t * day_report =
     let menu_pop =
       List.fold_left (fun acc (r : recipe) -> acc + r.popularity) 0 recipes
     in
+    (* Reputation scales demand: unchanged at 50, x1.5 at 100, halved at 0. *)
     let base_demand =
-      if recipes = [] then 0 else menu_pop * demand_per_popularity
+      if recipes = [] then 0
+      else State.apply_reputation (menu_pop * demand_per_popularity) t
     in
     (* Random swing of up to 10% of demand either way, only when seeded. *)
     let variance =
@@ -110,20 +119,31 @@ let simulate_day ?seed (t : State.t) : State.t * day_report =
     let upkeep = State.daily_upkeep t in
     let net_profit = revenue + tips - ingredient_costs - wages - upkeep in
 
+    (* Everyone who wanted to come but wasn't served, for lack of seats or
+       staff, was turned away. *)
+    let turned_away = raw_demand - customers_served in
     let t_with_profit = State.apply_profit net_profit t in
-    let t_final = State.next_day t_with_profit in
+    let t_with_reputation =
+      State.update_reputation ~served:customers_served ~turned_away
+        t_with_profit
+    in
+    let reputation = State.reputation t_with_reputation in
+    let t_final = State.next_day t_with_reputation in
 
     let report =
       {
         day;
         customers_arrived;
         customers_served;
+        turned_away;
         revenue;
         tips;
         ingredient_costs;
         wages;
         upkeep;
         net_profit;
+        reputation;
+        reputation_change = reputation - State.reputation t;
       }
     in
     (t_final, report)

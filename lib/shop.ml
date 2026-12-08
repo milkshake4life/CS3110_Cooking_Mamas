@@ -155,3 +155,28 @@ let train i t =
   | Some w ->
       let* t = State.spend (train_cost w) t in
       State.update_worker i train_worker t
+
+(* ---------- End-of-game score ---------- *)
+
+let same_kind a b =
+  match (a, b) with
+  | Recipe _, Recipe _ | Worker _, Worker _ | Room _, Room _ -> true
+  | _ -> false
+
+let resale_value item =
+  match
+    List.find_opt
+      (fun (i, _) ->
+        same_kind i item && normalize (item_name i) = normalize (item_name item))
+      catalog
+  with
+  | Some (_, cost) -> cost / 2
+  | None -> 0
+
+let asset_value t =
+  let sum f l = List.fold_left (fun acc x -> acc + resale_value (f x)) 0 l in
+  sum (fun r -> Recipe r) (State.recipes t)
+  + sum (fun w -> Worker w) (State.workers t)
+  + sum (fun r -> Room r) (State.rooms t)
+
+let score t = State.money t + asset_value t

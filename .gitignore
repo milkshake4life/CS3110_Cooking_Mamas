@@ -5,3 +5,6 @@ _opam/
 .DS_Store
 _coverage/
 *.coverage
+cooking_mamas_save.txt
+restaurant.svg
+profit.svg

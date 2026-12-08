@@ -26,15 +26,20 @@ let max_skill = 10
 
 (* ---------- Game state ---------- *)
 
-(* AF: a record [{ day; money; recipes; workers; rooms; base_seats }] is the
-   game on day [day], with the player holding [money] dollars, the menu
-   [recipes], staff [workers], and built [rooms] (each list in the order items
-   were added), in a restaurant with [base_seats] seats before rooms.
-   RI: [1 <= day <= total_days + 1]; [base_seats >= 0]; recipe names are unique
-   ignoring case; room names are unique ignoring case. *)
+(* AF: a record [{ day; money; reputation; days_in_debt; recipes; workers;
+   rooms; base_seats }] is the game on day [day], with the player holding
+   [money] dollars, a restaurant with reputation [reputation] that has ended the
+   last [days_in_debt] days in debt, the menu [recipes], staff [workers], and
+   built [rooms] (each list in the order items were added), and [base_seats]
+   seats before rooms.
+   RI: [1 <= day <= total_days + 1]; [0 <= reputation <= max_reputation];
+   [0 <= days_in_debt <= bankruptcy_days]; [base_seats >= 0]; recipe names are
+   unique ignoring case; room names are unique ignoring case. *)
 type t = {
   day : int;
   money : int;
+  reputation : int;
+  days_in_debt : int;
   recipes : recipe list;
   workers : worker list;
   rooms : room list;
@@ -42,6 +47,9 @@ type t = {
 }
 
 let total_days = 15
+let initial_reputation = 50
+let max_reputation = 100
+let bankruptcy_days = 3
 
 type error =
   | Insufficient_funds of {
@@ -78,7 +86,16 @@ let init ~money ~recipes ~workers ~base_seats =
   if base_seats < 0 then invalid_arg "State.init: negative base_seats";
   if has_duplicate_names (List.map recipe_name recipes) then
     invalid_arg "State.init: duplicate recipe names";
-  { day = 1; money; recipes; workers; rooms = []; base_seats }
+  {
+    day = 1;
+    money;
+    reputation = initial_reputation;
+    days_in_debt = 0;
+    recipes;
+    workers;
+    rooms = [];
+    base_seats;
+  }
 
 (* ---------- Reading ---------- *)
 
@@ -97,7 +114,16 @@ let has_recipe name t =
   List.exists (fun r -> same_name (recipe_name r) name) t.recipes
 
 let has_room name t = List.exists (fun r -> same_name (room_name r) name) t.rooms
-let is_over t = t.day > total_days
+let reputation t = t.reputation
+let days_in_debt t = t.days_in_debt
+let is_bankrupt t = t.days_in_debt >= bankruptcy_days
+let is_over t = t.day > total_days || is_bankrupt t
+let apply_reputation demand t = demand * (50 + t.reputation) / 100
+
+let reputation_change ~served ~turned_away =
+  (if served > 0 then 5 else 0) - (turned_away / 2)
+
+let clamp lo hi x = max lo (min hi x)
 
 (* ---------- Changing ---------- *)
 
@@ -145,5 +171,153 @@ let update_worker i f t =
             workers = List.mapi (fun j w -> if j = i then f w else w) t.workers;
           })
 
+let update_reputation ~served ~turned_away t =
+  if is_over t then t
+  else
+    {
+      t with
+      reputation =
+        clamp 0 max_reputation
+          (t.reputation + reputation_change ~served ~turned_away);
+    }
+
 let apply_profit p t = if is_over t then t else { t with money = t.money + p }
-let next_day t = if is_over t then t else { t with day = t.day + 1 }
+
+let next_day t =
+  if is_over t then t
+  else
+    {
+      t with
+      day = t.day + 1;
+      days_in_debt = (if t.money < 0 then t.days_in_debt + 1 else 0);
+    }
+
+(* ---------- Saving and loading ---------- *)
+
+let save_header = "cooking-mamas-save 1"
+
+let to_string t =
+  let lines =
+    [
+      save_header;
+      Printf.sprintf "day %d" t.day;
+      Printf.sprintf "money %d" t.money;
+      Printf.sprintf "reputation %d" t.reputation;
+      Printf.sprintf "debt %d" t.days_in_debt;
+      Printf.sprintf "seats %d" t.base_seats;
+    ]
+    @ List.map
+        (fun (r : recipe) ->
+          Printf.sprintf "recipe %S %d %d %d %d" r.name r.ingredient_cost
+            r.price r.popularity r.level)
+        t.recipes
+    @ List.map
+        (fun (w : worker) ->
+          Printf.sprintf "worker %S %d %d %d" w.name w.speed w.skill w.wage)
+        t.workers
+    @ List.map
+        (fun (r : room) -> Printf.sprintf "room %S %d %d" r.name r.seats r.upkeep)
+        t.rooms
+  in
+  String.concat "\n" lines ^ "\n"
+
+(* One parsed save-file line. *)
+type line =
+  | Number of string * int
+  | Recipe_line of recipe
+  | Worker_line of worker
+  | Room_line of room
+
+let number_keys = [ "day"; "money"; "reputation"; "debt"; "seats" ]
+
+(* [parse_line s] is the save-file line [s], or [None] if it is malformed. *)
+let parse_line s =
+  let try_scan fmt f = try Some (Scanf.sscanf s fmt f) with _ -> None in
+  let first_word =
+    match String.index_opt s ' ' with
+    | Some i -> String.sub s 0 i
+    | None -> s
+  in
+  match first_word with
+  | "recipe" ->
+      try_scan "recipe %S %d %d %d %d%!"
+        (fun name ingredient_cost price popularity level ->
+          Recipe_line { name; ingredient_cost; price; popularity; level })
+  | "worker" ->
+      try_scan "worker %S %d %d %d%!" (fun name speed skill wage ->
+          Worker_line { name; speed; skill; wage })
+  | "room" ->
+      try_scan "room %S %d %d%!" (fun name seats upkeep ->
+          Room_line { name; seats; upkeep })
+  | key when List.mem key number_keys ->
+      try_scan "%s %d%!" (fun key n -> Number (key, n))
+  | _ -> None
+
+(* [check_invariants t] is [Ok t] if [t] satisfies the RI, else an error. *)
+let check_invariants t =
+  let fail msg = Error ("invalid save: " ^ msg) in
+  if t.day < 1 || t.day > total_days + 1 then fail "day out of range"
+  else if t.reputation < 0 || t.reputation > max_reputation then
+    fail "reputation out of range"
+  else if t.days_in_debt < 0 || t.days_in_debt > bankruptcy_days then
+    fail "debt out of range"
+  else if t.base_seats < 0 then fail "negative seats"
+  else if has_duplicate_names (List.map recipe_name t.recipes) then
+    fail "duplicate recipe names"
+  else if has_duplicate_names (List.map room_name t.rooms) then
+    fail "duplicate room names"
+  else Ok t
+
+let of_string s =
+  let lines =
+    String.split_on_char '\n' s
+    |> List.mapi (fun i l -> (i + 1, String.trim l))
+    |> List.filter (fun (_, l) -> l <> "")
+  in
+  match lines with
+  | [] -> Error "empty save file"
+  | (_, header) :: rest when header = save_header -> (
+      (* Fold every line into the numbers seen and the items in order. *)
+      let rec go nums recipes workers rooms = function
+        | [] -> Ok (nums, List.rev recipes, List.rev workers, List.rev rooms)
+        | (n, l) :: rest -> (
+            match parse_line l with
+            | None -> Error (Printf.sprintf "line %d: can't read %S" n l)
+            | Some (Number (key, v)) ->
+                if List.mem_assoc key nums then
+                  Error (Printf.sprintf "line %d: %s appears twice" n key)
+                else go ((key, v) :: nums) recipes workers rooms rest
+            | Some (Recipe_line r) -> go nums (r :: recipes) workers rooms rest
+            | Some (Worker_line w) -> go nums recipes (w :: workers) rooms rest
+            | Some (Room_line r) -> go nums recipes workers (r :: rooms) rest)
+      in
+      match go [] [] [] [] rest with
+      | Error _ as e -> e
+      | Ok (nums, recipes, workers, rooms) -> (
+          match List.find_opt (fun k -> not (List.mem_assoc k nums)) number_keys with
+          | Some missing -> Error ("missing " ^ missing)
+          | None ->
+              let get k = List.assoc k nums in
+              check_invariants
+                {
+                  day = get "day";
+                  money = get "money";
+                  reputation = get "reputation";
+                  days_in_debt = get "debt";
+                  recipes;
+                  workers;
+                  rooms;
+                  base_seats = get "seats";
+                }))
+  | _ -> Error "not a Cooking Mamas save file"
+
+let save path t =
+  try
+    Out_channel.with_open_text path (fun oc -> output_string oc (to_string t));
+    Ok ()
+  with Sys_error msg -> Error msg
+
+let load path =
+  match In_channel.with_open_text path In_channel.input_all with
+  | contents -> of_string contents
+  | exception Sys_error msg -> Error msg

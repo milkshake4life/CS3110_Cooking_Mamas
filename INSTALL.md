@@ -79,13 +79,30 @@ and prints a report. Between days the shop opens, and you type commands at the
 | `upgrade <recipe>` | upgrade a recipe on your menu |
 | `train <number>` | train a worker, using the number shown under "Worker training" |
 | `status` | show your restaurant and save a picture of it to `restaurant.svg` |
+| `save` | save the game to `cooking_mamas_save.txt` in the current folder |
+| `load` | replace the current game with the one in `cooking_mamas_save.txt` |
 | `help` | list the commands |
 | `next` | end shopping and play the next day |
 | `quit` | end the game early |
 
-When day 15 ends, the game prints your final cash and writes two pictures to
-the project root: `restaurant.svg` (your restaurant) and `profit.svg` (a bar
-chart of each day's profit). Open them in any web browser.
+How the game works:
+
+- **Customers:** how many want to come depends on your menu's popularity and
+  your **reputation**. Seats and your staff's speed limit how many you serve;
+  everyone else is turned away.
+- **Reputation** starts at 50 (out of 100). Each day it goes up by 5 if you
+  served anyone and down by 1 for every 2 customers turned away. Higher
+  reputation brings more customers the next day.
+- **Tips:** skilled staff earn a tip on every dish.
+- **Debt:** if you end a day with negative cash, you're in debt. End 3 days in
+  a row in debt and the restaurant goes bankrupt, ending the game early.
+- **Score:** when the game ends, your score is your cash plus half the shop
+  price of everything you own.
+
+When the game ends, it prints your final cash, the value of what you own, your
+score, and your reputation. It also writes two pictures to the folder you ran
+it from: `restaurant.svg` (your restaurant) and `profit.svg` (a bar chart of
+each day's profit). Open them in any web browser.
 
 ## A short example to try
 
@@ -93,15 +110,18 @@ Start the game with `dune exec bin/main.exe`. Day 1 plays immediately:
 
     Day 1
     Customers served: 10 of 18
+    Turned away: 8
     Revenue: $80
     Tips: $10
     ...
     Net profit: $45
     Cash: $145
+    Reputation: 51 (+1)
 
-The number of customers who come varies a little each day (here 17 to 19),
-but on day 1 your single cook can only serve 10 of them, so the money is
-always the same. Then the shop opens. Try these commands in order:
+The number of customers who want to come varies a little each day, so you may
+see 17 to 19 of them, 7 to 9 turned away, and reputation 51 or 52. Your single
+cook can only serve 10, so the money is always the same. Then the shop opens.
+Try these commands in order:
 
 1. `buy ramen`: you have $145 and Ramen costs $150, so you should see
    `Not enough money: that costs $150 and you have $145.`
@@ -112,12 +132,16 @@ always the same. Then the shop opens. Try these commands in order:
    `restaurant.svg`.
 5. `next`: day 3 plays. With two dishes, more customers want to come than you
    have seats, so 20 arrive and your cook serves 10 of them. Some now order
-   Ramen, so net profit rises from $45 to $57.
+   Ramen, so net profit rises from $45 to $57. But almost 30 customers were
+   turned away, so reputation drops by about 9.
+6. `save`, then `quit`. Start the game again with `dune exec bin/main.exe`
+   (it starts a new game on day 1), then type `load`: you're back before
+   day 4 with $97 and Ramen on the menu.
 
-From here, try hiring a second cook (`buy line cook`) so more of the waiting
-customers get served, then a `Patio` once customers are being turned away.
-Keep going until day 15 ends, then open `profit.svg` in a browser to see your
-profit for each day.
+From here, hire a second cook (`buy line cook`) so fewer customers are turned
+away and reputation recovers, then a `Patio` once seats run out. Keep going
+until day 15 ends, then open `profit.svg` in a browser to see your profit for
+each day.
 
 ## Installation check by a teammate
 

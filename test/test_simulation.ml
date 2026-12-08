@@ -168,6 +168,88 @@ let other_tests =
       assert_equal 0 report.net_profit ~printer:pi );
   ]
 
+(* ---------- Reputation and bankruptcy ---------- *)
+
+(* [with_reputation r t] is [t] with reputation [r], via a save file. *)
+let with_reputation r t =
+  let text =
+    String.split_on_char '\n' (to_string t)
+    |> List.map (fun l ->
+           if String.starts_with ~prefix:"reputation " l then
+             "reputation " ^ pi r
+           else l)
+    |> String.concat "\n"
+  in
+  match of_string text with
+  | Ok t -> t
+  | Error e -> assert_failure e
+
+let reputation_tests =
+  [
+    ( "the report shows who was turned away and the new reputation" >:: fun _ ->
+      (* demand 18, served 10: 8 turned away -> 5 - 8 / 2 = +1 -> 51 *)
+      let t, report = simulate_day (Shop.new_game ()) in
+      assert_equal 8 report.turned_away ~printer:pi;
+      assert_equal 1 report.reputation_change ~printer:pi;
+      assert_equal 51 report.reputation ~printer:pi;
+      assert_equal 51 (reputation t) ~printer:pi );
+    ( "turning many away loses reputation" >:: fun _ ->
+      (* Fried Rice + Ramen: demand 3 * 13 = 39, 20 seats, cook serves 10:
+         29 turned away -> 5 - 14 = -9 -> 41 *)
+      let st =
+        init ~money:0 ~recipes:[ rice; ramen ] ~workers:[ cook ] ~base_seats:20
+      in
+      let _, report = simulate_day st in
+      assert_equal 29 report.turned_away ~printer:pi;
+      assert_equal (-9) report.reputation_change ~printer:pi;
+      assert_equal 41 report.reputation ~printer:pi );
+    ( "high reputation brings more customers" >:: fun _ ->
+      (* reputation 100: demand 18 * 150 / 100 = 27; 20 seats; cook serves 10.
+         17 turned away -> 5 - 8 = -3 -> 97 *)
+      let _, report = simulate_day (with_reputation 100 (Shop.new_game ())) in
+      assert_equal 20 report.customers_arrived ~printer:pi;
+      assert_equal 17 report.turned_away ~printer:pi;
+      assert_equal 97 report.reputation ~printer:pi );
+    ( "low reputation brings fewer customers" >:: fun _ ->
+      (* reputation 0: demand 18 * 50 / 100 = 9; cook serves all 9, so nobody
+         is turned away -> +5. Profit: revenue 72, tips 9, ingredients 18,
+         wages 25 -> 38 *)
+      let _, report = simulate_day (with_reputation 0 (Shop.new_game ())) in
+      assert_equal 9 report.customers_served ~printer:pi;
+      assert_equal 0 report.turned_away ~printer:pi;
+      assert_equal 5 report.reputation ~printer:pi;
+      assert_equal 38 report.net_profit ~printer:pi );
+    ( "reputation change in the report is after clamping" >:: fun _ ->
+      (* reputation 100, demand 27, plenty of seats and staff: all 27 served,
+         +5 would pass 100, so the change is 0 *)
+      let st =
+        with_reputation 100
+          (init ~money:0 ~recipes:[ rice ] ~workers:[ chef; chef ]
+             ~base_seats:100)
+      in
+      let _, report = simulate_day st in
+      assert_equal 27 report.customers_served ~printer:pi;
+      assert_equal 0 report.reputation_change ~printer:pi;
+      assert_equal 100 report.reputation ~printer:pi );
+    ( "three losing days in a row end the game" >:: fun _ ->
+      (* An empty menu earns nothing and pays the cook $25 a day: money 0 ->
+         -25 -> -50 -> -75, in debt after each day. *)
+      let st = init ~money:0 ~recipes:[] ~workers:[ cook ] ~base_seats:20 in
+      let t1, _ = simulate_day st in
+      let t2, _ = simulate_day t1 in
+      assert_equal 2 (days_in_debt t2) ~printer:pi;
+      assert_bool "still playing after 2 days" (not (is_over t2));
+      let t3, _ = simulate_day t2 in
+      assert_equal (-75) (money t3) ~printer:pi;
+      assert_bool "bankrupt" (is_bankrupt t3);
+      assert_bool "game over" (is_over t3);
+      assert_equal 4 (day t3) ~printer:pi;
+      (* nothing more happens after bankruptcy *)
+      let t4, report = simulate_day t3 in
+      assert_equal (-75) (money t4) ~printer:pi;
+      assert_equal 0 report.net_profit ~printer:pi );
+  ]
+
 let () =
   run_test_tt_main
     ("simulation"
@@ -175,4 +257,5 @@ let () =
            "basic" >::: basic_tests;
            "scaling" >::: scaling_tests;
            "other" >::: other_tests;
+           "reputation" >::: reputation_tests;
          ])

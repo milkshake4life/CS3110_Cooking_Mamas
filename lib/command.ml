@@ -3,6 +3,8 @@ type t =
   | Upgrade of string
   | Train of int
   | Status
+  | Save
+  | Load
   | Help
   | Next
   | Quit
@@ -18,6 +20,7 @@ let split line =
       ( String.lowercase_ascii (String.sub line 0 i),
         String.trim (String.sub line (i + 1) (String.length line - i - 1)) )
 
+let save_file = "cooking_mamas_save.txt"
 let needs_name word = Invalid (Printf.sprintf "Type a name after %s." word)
 
 let parse line =
@@ -31,6 +34,8 @@ let parse line =
       | Some n when n > 0 -> Train (n - 1)
       | _ -> Invalid "Enter a positive worker number.")
   | "status", "" -> Status
+  | "save", "" -> Save
+  | "load", "" -> Load
   | "help", "" -> Help
   | "next", "" -> Next
   | "quit", "" -> Quit

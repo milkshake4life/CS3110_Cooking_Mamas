@@ -28,3 +28,11 @@ the changes to their files: the demand, tip, and randomness changes in
 and `test/test_interface.ml` plus updated expected values in the existing test
 files. The new prices came from simulating many 15-day strategies in a small
 Python model of the game.
+
+MS3 State features (December 7), written with help from Claude (Anthropic)
+and reviewed by Ethan Lee: reputation, debt and bankruptcy, and saving and
+loading in `lib/state.ml(i)`; using reputation in `lib/simulation.ml(i)`; the
+score in `lib/shop.ml(i)`; the report, status, and game-over text in
+`lib/ui.ml(i)`; the `save` and `load` commands in `lib/command.ml(i)` and
+`bin/main.ml`; and the matching tests. The reputation rule was checked against
+the Python balance model before it was added.

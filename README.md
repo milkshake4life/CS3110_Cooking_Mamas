@@ -2,7 +2,10 @@
 
 A restaurant management game in OCaml. You run a restaurant for 15 days,
 earning money each day and spending it between days to upgrade recipes,
-hire or train workers, and expand the restaurant.
+hire or train workers, and expand the restaurant. Your reputation rises and
+falls with how many customers you turn away, three days in a row in debt
+means bankruptcy, and you can save and load games. The game ends with a
+score: your cash plus the value of what you own.
 
 ## Team
 
@@ -53,8 +56,10 @@ example to try.
 
 ## Project layout
 
-- `lib/state.ml(i)`: core types (recipes, workers, rooms) and the game state
-- `lib/shop.ml(i)`: the shop catalog, starting setup, and purchases
+- `lib/state.ml(i)`: core types (recipes, workers, rooms), the game state,
+  reputation, debt and bankruptcy, and saving/loading
+- `lib/shop.ml(i)`: the shop catalog, starting setup, purchases, and the final
+  score
 - `lib/simulation.ml(i)`: simulating one day of business
 - `lib/command.ml(i)`: parsing what the player types at the shop prompt
 - `lib/ui.ml(i)`: text shown in the terminal (reports, shop, status)
