@@ -1,0 +1,24 @@
+group:
+  - name: "Ethan G.R. Lee"
+    netid: "egl54"
+  - name: "Colin Park"
+    netid: "cjp277"
+  - name: "Cassidy Ng"
+    netid: "ctn27"
+  - name: "Jeffrey Sun"
+    netid: "js3867"
+publish: true
+title: "Cooking Mamas"
+git-repo: "https://github.com/milkshake4life/CS3110_Cooking_Mamas"
+demo-video-url: "https://www.youtube.com/watch?v=REPLACE_WITH_VIDEO_ID"
+desc: >
+  Run your own restaurant for 15 days and see how big you can grow it.
+  Every day plays out automatically: customers arrive, your cooks serve
+  as many as they can, and you see exactly where the money went. Between
+  days you make the calls. Hire chefs, open a patio, add Wagyu Steak to
+  the menu, or raise your prices when the kitchen is packed. Random
+  events like rush hours, food critics, and surprise health inspections
+  keep you on your toes, and turning too many customers away will hurt
+  your reputation. We especially enjoyed balancing the economy so that
+  every upgrade is a real decision, and drawing a picture of each day's
+  dining room that you can watch fill up as your restaurant grows.
