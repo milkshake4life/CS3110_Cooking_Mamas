@@ -109,8 +109,7 @@ let simulate_day ?seed (t : State.t) : State.t * day_report =
         match pick_dish recipes n with
         | None -> (rev, cost)
         | Some dish ->
-            serve_orders (n + 1) (rev + dish.price)
-              (cost + dish.ingredient_cost)
+            serve_orders (n + 1) (rev + dish.price) (cost + dish.ingredient_cost)
     in
     let revenue, ingredient_costs = serve_orders 0 0 0 in
     let tips = customers_served * tip_per_dish workers in

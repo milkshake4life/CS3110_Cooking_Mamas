@@ -113,7 +113,8 @@ let ui_tests =
          Net profit: $57\n\
          Cash: $97\n\
          Reputation: 43 (-9)"
-        (Ui.format_report report t) ~printer:Fun.id );
+        (Ui.format_report report t)
+        ~printer:Fun.id );
     ( "day report shows a gain with a plus sign" >:: fun _ ->
       let text =
         Ui.format_report
@@ -198,8 +199,7 @@ let ui_tests =
       assert_contains text "Recipe upgrades:\n  Fried Rice: $75";
       (* training costs 40 + 20 * skill: 100 for skill 3, 160 for skill 6 *)
       assert_contains text
-        "Worker training:\n  1. Line Cook: $100\n  2. Sous Chef: $160"
-    );
+        "Worker training:\n  1. Line Cook: $100\n  2. Sous Chef: $160" );
     ( "status shows the menu, staff, and seats" >:: fun _ ->
       assert_equal
         "Day 1 | Cash: $100 | Seats: 20 | Reputation: 50\n\
@@ -269,7 +269,5 @@ let () =
   run_test_tt_main
     ("interface"
     >::: [
-           "command" >::: parse_tests;
-           "ui" >::: ui_tests;
-           "svg" >::: svg_tests;
+           "command" >::: parse_tests; "ui" >::: ui_tests; "svg" >::: svg_tests;
          ])

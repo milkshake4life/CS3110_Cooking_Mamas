@@ -10,27 +10,52 @@ type item =
 (* ---------- Recipes ---------- *)
 
 let fried_rice : recipe =
-  { name = "Fried Rice"; ingredient_cost = 2; price = 8; popularity = 6; level = 1 }
+  {
+    name = "Fried Rice";
+    ingredient_cost = 2;
+    price = 8;
+    popularity = 6;
+    level = 1;
+  }
 
 let ramen : recipe =
   { name = "Ramen"; ingredient_cost = 4; price = 13; popularity = 7; level = 1 }
 
 let omurice : recipe =
-  { name = "Omurice"; ingredient_cost = 4; price = 12; popularity = 8; level = 1 }
+  {
+    name = "Omurice";
+    ingredient_cost = 4;
+    price = 12;
+    popularity = 8;
+    level = 1;
+  }
 
 let wagyu_steak : recipe =
-  { name = "Wagyu Steak"; ingredient_cost = 14; price = 38; popularity = 5; level = 1 }
+  {
+    name = "Wagyu Steak";
+    ingredient_cost = 14;
+    price = 38;
+    popularity = 5;
+    level = 1;
+  }
 
 (* ---------- Workers ---------- *)
 
-let line_cook : worker = { name = "Line Cook"; speed = 10; skill = 3; wage = 25 }
-let sous_chef : worker = { name = "Sous Chef"; speed = 14; skill = 6; wage = 40 }
-let head_chef : worker = { name = "Head Chef"; speed = 20; skill = 9; wage = 55 }
+let line_cook : worker =
+  { name = "Line Cook"; speed = 10; skill = 3; wage = 25 }
+
+let sous_chef : worker =
+  { name = "Sous Chef"; speed = 14; skill = 6; wage = 40 }
+
+let head_chef : worker =
+  { name = "Head Chef"; speed = 20; skill = 9; wage = 55 }
 
 (* ---------- Rooms ---------- *)
 
 let patio : room = { name = "Patio"; seats = 15; upkeep = 10 }
-let second_location : room = { name = "Second Location"; seats = 40; upkeep = 40 }
+
+let second_location : room =
+  { name = "Second Location"; seats = 40; upkeep = 40 }
 
 (* ---------- Starting setup ---------- *)
 
@@ -42,8 +67,8 @@ let base_seats = 20
 (* ---------- Catalog ---------- *)
 
 (* Prices were tuned by simulating many strategies over 15 days: never buying
-   anything ends with $775, while strong play reaches about $4,000 using most
-   of the catalog (cooks, upgrades, Wagyu Steak, Sous Chefs, the Patio, and the
+   anything ends with $775, while strong play reaches about $4,000 using most of
+   the catalog (cooks, upgrades, Wagyu Steak, Sous Chefs, the Patio, and the
    Second Location). *)
 
 let catalog =
@@ -80,12 +105,14 @@ let can_afford money cost = money >= cost
 
 let describe = function
   | Recipe r ->
-      Printf.sprintf "%s (Lv %d): sells $%d, costs $%d to make, popularity %d/10"
-        r.name r.level r.price r.ingredient_cost r.popularity
+      Printf.sprintf
+        "%s (Lv %d): sells $%d, costs $%d to make, popularity %d/10" r.name
+        r.level r.price r.ingredient_cost r.popularity
   | Worker w ->
       Printf.sprintf "%s: speed %d, skill %d/10, wage $%d/day" w.name w.speed
         w.skill w.wage
-  | Room r -> Printf.sprintf "%s: +%d seats, upkeep $%d/day" r.name r.seats r.upkeep
+  | Room r ->
+      Printf.sprintf "%s: +%d seats, upkeep $%d/day" r.name r.seats r.upkeep
 
 (* ---------- Upgrades ---------- *)
 
@@ -102,7 +129,12 @@ let upgrade_recipe (r : recipe) =
 let train_cost (w : worker) = 40 + (20 * w.skill)
 
 let train_worker (w : worker) =
-  { w with skill = min max_skill (w.skill + 1); speed = w.speed + 1; wage = w.wage + 5 }
+  {
+    w with
+    skill = min max_skill (w.skill + 1);
+    speed = w.speed + 1;
+    wage = w.wage + 5;
+  }
 
 (* ---------- Applying purchases to the game state ---------- *)
 
@@ -126,8 +158,10 @@ let buy name t =
       let cost = Option.value (item_cost item) ~default:0 in
       (* Check ownership before paying, so a refused purchase costs nothing. *)
       match item with
-      | Recipe r when State.has_recipe r.name t -> Error (State.Already_owned r.name)
-      | Room r when State.has_room r.name t -> Error (State.Already_owned r.name)
+      | Recipe r when State.has_recipe r.name t ->
+          Error (State.Already_owned r.name)
+      | Room r when State.has_room r.name t ->
+          Error (State.Already_owned r.name)
       | _ -> (
           let* t = State.spend cost t in
           match item with

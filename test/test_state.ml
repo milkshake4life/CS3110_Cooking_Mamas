@@ -25,7 +25,13 @@ let worker_names t = List.map (fun (w : worker) -> w.name) (workers t)
 let pl = String.concat "; "
 
 let rice : recipe =
-  { name = "Fried Rice"; ingredient_cost = 2; price = 8; popularity = 6; level = 1 }
+  {
+    name = "Fried Rice";
+    ingredient_cost = 2;
+    price = 8;
+    popularity = 6;
+    level = 1;
+  }
 
 let ramen : recipe =
   { name = "Ramen"; ingredient_cost = 4; price = 13; popularity = 7; level = 1 }
@@ -33,9 +39,7 @@ let ramen : recipe =
 let cook : worker = { name = "Line Cook"; speed = 10; skill = 3; wage = 25 }
 let chef : worker = { name = "Head Chef"; speed = 15; skill = 9; wage = 90 }
 let patio : room = { name = "Patio"; seats = 10; upkeep = 15 }
-
-let start =
-  init ~money:100 ~recipes:[ rice ] ~workers:[ cook ] ~base_seats:20
+let start = init ~money:100 ~recipes:[ rice ] ~workers:[ cook ] ~base_seats:20
 
 (* [play_all t] is [t] after advancing through every day. *)
 let rec play_all t = if is_over t then t else play_all (next_day t)
@@ -93,7 +97,8 @@ let message_tests =
         (error_to_string (Not_found "Pizza"))
         ~printer:Fun.id );
     ( "game over message" >:: fun _ ->
-      assert_equal "The game is over." (error_to_string Game_over)
+      assert_equal "The game is over."
+        (error_to_string Game_over)
         ~printer:Fun.id );
   ]
 
@@ -135,13 +140,15 @@ let item_tests =
       assert_equal (Already_owned "Patio") (err (add_room patio t)) );
     ( "update_recipe changes only that recipe and keeps the order" >:: fun _ ->
       let t = ok (add_recipe ramen start) in
-      let t = ok (update_recipe "fried rice" (fun r -> { r with price = 99 }) t) in
+      let t =
+        ok (update_recipe "fried rice" (fun r -> { r with price = 99 }) t)
+      in
       assert_equal "Fried Rice; Ramen" (pl (recipe_names t)) ~printer:Fun.id;
       assert_equal [ 99; 13 ]
         (List.map (fun (r : recipe) -> r.price) (recipes t)) );
     ( "update_recipe of a missing recipe" >:: fun _ ->
-      assert_equal (Not_found "Ramen") (err (update_recipe "Ramen" Fun.id start))
-    );
+      assert_equal (Not_found "Ramen")
+        (err (update_recipe "Ramen" Fun.id start)) );
     ( "update_worker changes only that index" >:: fun _ ->
       let t = ok (hire cook start) in
       let t = ok (update_worker 1 (fun w -> { w with wage = 0 }) t) in
@@ -149,8 +156,8 @@ let item_tests =
     );
     ( "update_worker out of range" >:: fun _ ->
       assert_equal (Not_found "worker #2") (err (update_worker 1 Fun.id start));
-      assert_equal (Not_found "worker #0") (err (update_worker (-1) Fun.id start))
-    );
+      assert_equal (Not_found "worker #0")
+        (err (update_worker (-1) Fun.id start)) );
   ]
 
 let day_tests =
@@ -216,7 +223,8 @@ let shop_tests =
       assert_equal 35 (seats t) ~printer:pi;
       assert_equal (Already_owned "Patio") (err (Shop.buy "Patio" t)) );
     ( "upgrade a menu recipe" >:: fun _ ->
-      (* Level 1 upgrade costs 75 * 1 = $75; price 8 -> 10, popularity 6 -> 7. *)
+      (* Level 1 upgrade costs 75 * 1 = $75; price 8 -> 10, popularity 6 ->
+         7. *)
       let t = ok (Shop.upgrade "fried rice" start) in
       assert_equal 25 (money t) ~printer:pi;
       match recipes t with
@@ -228,8 +236,8 @@ let shop_tests =
     ( "upgrade a recipe not on the menu" >:: fun _ ->
       assert_equal (Not_found "Ramen") (err (Shop.upgrade "Ramen" start)) );
     ( "train a worker" >:: fun _ ->
-      (* Skill 3 costs 40 + 20 * 3 = $100; skill 3 -> 4, speed 10 -> 11, wage
-         25 -> 30. *)
+      (* Skill 3 costs 40 + 20 * 3 = $100; skill 3 -> 4, speed 10 -> 11, wage 25
+         -> 30. *)
       let t = ok (Shop.train 0 start) in
       assert_equal 0 (money t) ~printer:pi;
       match workers t with
@@ -272,8 +280,14 @@ let ok_load s =
 let with_reputation r =
   ok_load
     (Printf.sprintf
-       "cooking-mamas-save 1\nday 1\nmoney 100\nreputation %d\ndebt 0\n\
-        seats 20\nrecipe \"Fried Rice\" 2 8 6 1\nworker \"Line Cook\" 10 3 25\n"
+       "cooking-mamas-save 1\n\
+        day 1\n\
+        money 100\n\
+        reputation %d\n\
+        debt 0\n\
+        seats 20\n\
+        recipe \"Fried Rice\" 2 8 6 1\n\
+        worker \"Line Cook\" 10 3 25\n"
        r)
 
 let reputation_tests =
@@ -282,7 +296,9 @@ let reputation_tests =
       assert_equal 50 (reputation start) ~printer:pi );
     ( "reputation change: +5 for serving, -1 per 2 turned away" >:: fun _ ->
       assert_equal 1 (reputation_change ~served:10 ~turned_away:8) ~printer:pi;
-      assert_equal (-9) (reputation_change ~served:10 ~turned_away:29) ~printer:pi;
+      assert_equal (-9)
+        (reputation_change ~served:10 ~turned_away:29)
+        ~printer:pi;
       assert_equal 5 (reputation_change ~served:12 ~turned_away:0) ~printer:pi;
       (* 1 / 2 rounds down to 0 *)
       assert_equal 5 (reputation_change ~served:12 ~turned_away:1) ~printer:pi;
@@ -294,7 +310,9 @@ let reputation_tests =
         (reputation (update_reputation ~served:10 ~turned_away:8 start))
         ~printer:pi );
     ( "reputation stops at 100" >:: fun _ ->
-      let t = update_reputation ~served:10 ~turned_away:0 (with_reputation 98) in
+      let t =
+        update_reputation ~served:10 ~turned_away:0 (with_reputation 98)
+      in
       assert_equal 100 (reputation t) ~printer:pi );
     ( "reputation stops at 0" >:: fun _ ->
       (* 3 - 10 would be -7 *)
@@ -354,7 +372,9 @@ let debt_tests =
 let busy_game () =
   let t = apply_profit 1000 start in
   let t = ok (add_recipe ramen t) in
-  let t = ok (add_recipe { rice with name = "Mac \"n\" Cheese"; level = 3 } t) in
+  let t =
+    ok (add_recipe { rice with name = "Mac \"n\" Cheese"; level = 3 } t)
+  in
   let t = ok (hire chef t) in
   let t = ok (hire cook t) in
   let t = ok (update_worker 2 (fun w -> { w with skill = 4 }) t) in
@@ -380,8 +400,8 @@ let save_tests =
       assert_equal start (ok_load (to_string start)) );
     ( "a busy game survives saving and loading" >:: fun _ ->
       let t = busy_game () in
-      (* check the setup really is busy: day 4, 1 day in debt, reputation
-         50 + 5 - 15 = 40, three recipes, three workers, one room *)
+      (* check the setup really is busy: day 4, 1 day in debt, reputation 50 + 5
+         - 15 = 40, three recipes, three workers, one room *)
       assert_equal 4 (day t) ~printer:pi;
       assert_equal 1 (days_in_debt t) ~printer:pi;
       assert_equal 40 (reputation t) ~printer:pi;
@@ -412,7 +432,7 @@ let load_error s =
 let replace_line key line =
   String.split_on_char '\n' (to_string start)
   |> List.map (fun l ->
-         if String.starts_with ~prefix:(key ^ " ") l then line else l)
+      if String.starts_with ~prefix:(key ^ " ") l then line else l)
   |> String.concat "\n"
 
 let bad_save_tests =
@@ -423,32 +443,42 @@ let bad_save_tests =
     case "empty file" "" "empty save file";
     case "wrong header" "hello\nday 1\n" "not a Cooking Mamas save file";
     (* the header is line 1, so "money" is line 3 *)
-    case "malformed number" (replace_line "money" "money lots")
+    case "malformed number"
+      (replace_line "money" "money lots")
       "line 3: can't read \"money lots\"";
-    case "unknown line" (to_string start ^ "dog \"Rex\"\n")
+    case "unknown line"
+      (to_string start ^ "dog \"Rex\"\n")
       "line 9: can't read \"dog \\\"Rex\\\"\"";
     case "recipe missing a number"
       (to_string start ^ "recipe \"Ramen\" 4 13 7\n")
       "line 9: can't read \"recipe \\\"Ramen\\\" 4 13 7\"";
-    case "repeated number" (to_string start ^ "day 2\n")
+    case "repeated number"
+      (to_string start ^ "day 2\n")
       "line 9: day appears twice";
     case "missing number" (replace_line "debt" "") "missing debt";
-    case "day out of range" (replace_line "day" "day 17")
+    case "day out of range"
+      (replace_line "day" "day 17")
       "invalid save: day out of range";
-    case "day below 1" (replace_line "day" "day 0")
+    case "day below 1"
+      (replace_line "day" "day 0")
       "invalid save: day out of range";
-    case "negative reputation" (replace_line "reputation" "reputation -1")
+    case "negative reputation"
+      (replace_line "reputation" "reputation -1")
       "invalid save: reputation out of range";
-    case "negative debt" (replace_line "debt" "debt -1")
+    case "negative debt"
+      (replace_line "debt" "debt -1")
       "invalid save: debt out of range";
-    case "a word with no number" (replace_line "money" "money")
+    case "a word with no number"
+      (replace_line "money" "money")
       "line 3: can't read \"money\"";
     case "reputation out of range"
       (replace_line "reputation" "reputation 101")
       "invalid save: reputation out of range";
-    case "debt out of range" (replace_line "debt" "debt 4")
+    case "debt out of range"
+      (replace_line "debt" "debt 4")
       "invalid save: debt out of range";
-    case "negative seats" (replace_line "seats" "seats -1")
+    case "negative seats"
+      (replace_line "seats" "seats -1")
       "invalid save: negative seats";
     case "duplicate recipes"
       (to_string start ^ "recipe \"fried rice\" 2 8 6 1\n")

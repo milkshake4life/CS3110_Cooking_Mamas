@@ -14,8 +14,7 @@ type day_report = {
   ingredient_costs : int;
   wages : int;
   upkeep : int;
-  net_profit : int;
-      (** [revenue + tips - ingredient_costs - wages - upkeep] *)
+  net_profit : int;  (** [revenue + tips - ingredient_costs - wages - upkeep] *)
   reputation : int;  (** reputation at the end of the day *)
   reputation_change : int;
       (** how much reputation moved today, after clamping to its range *)
@@ -28,8 +27,8 @@ val demand_per_popularity : int
 val tip_per_dish : worker list -> int
 (** [tip_per_dish workers] is the bonus earned on every dish served: the
     workers' average skill divided by 2, rounded down (0 with no workers).
-    Examples: one skill-3 cook earns $1 a dish; skills 3, 3, and 6 average 4
-    and earn $2. *)
+    Examples: one skill-3 cook earns $1 a dish; skills 3, 3, and 6 average 4 and
+    earn $2. *)
 
 val simulate_day : ?seed:int -> State.t -> State.t * day_report
 (** [simulate_day ?seed t] simulates one day of business in [t], adds the net
@@ -37,8 +36,8 @@ val simulate_day : ?seed:int -> State.t -> State.t * day_report
     new state and the day's report.
 
     How a day works:
-    - Demand is [demand_per_popularity] times the menu's total popularity
-      (0 with an empty menu), scaled by reputation with [State.apply_reputation].
+    - Demand is [demand_per_popularity] times the menu's total popularity (0
+      with an empty menu), scaled by reputation with [State.apply_reputation].
       With [~seed], demand then varies randomly by up to 10% (rounded down)
       either way; without it there is no variance, so tests are exact.
     - Customers arriving is demand, capped by [State.seats t].

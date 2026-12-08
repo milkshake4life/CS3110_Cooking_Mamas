@@ -7,7 +7,8 @@
 
     Note on [name]: all three item records have a field called [name]. OCaml
     picks the last-defined type ([room]) when it can't tell which one you mean,
-    so annotate the type when reading [name], e.g. [fun (r : recipe) -> r.name]. *)
+    so annotate the type when reading [name], e.g. [fun (r : recipe) -> r.name].
+*)
 
 (** {1 Items} *)
 
@@ -89,16 +90,12 @@ val error_to_string : error -> string
 (** [error_to_string e] is a short message for the player describing [e]. *)
 
 val init :
-  money:int ->
-  recipes:recipe list ->
-  workers:worker list ->
-  base_seats:int ->
-  t
+  money:int -> recipes:recipe list -> workers:worker list -> base_seats:int -> t
 (** [init ~money ~recipes ~workers ~base_seats] is a new game on day 1 with
     [initial_reputation] and no days in debt. The caller supplies the starting
-    setup (normally from [Shop]), since [State] can't depend on [Shop].
-    Raises: [Invalid_argument] if [money < 0], [base_seats < 0], or two recipes
-    share a name. *)
+    setup (normally from [Shop]), since [State] can't depend on [Shop]. Raises:
+    [Invalid_argument] if [money < 0], [base_seats < 0], or two recipes share a
+    name. *)
 
 (** {2 Reading the state} *)
 
@@ -159,15 +156,15 @@ val apply_reputation : int -> t -> int
 (** [apply_reputation demand t] is [demand] scaled by reputation:
     [demand * (50 + reputation t) / 100], rounded down. At the starting
     reputation of 50 demand is unchanged; at 100 it is 1.5 times as high; at 0
-    it is halved. Example: demand 18 at reputation 62 is [18 * 112 / 100 = 20]. *)
+    it is halved. Example: demand 18 at reputation 62 is [18 * 112 / 100 = 20].
+*)
 
 val reputation_change : served:int -> turned_away:int -> int
 (** [reputation_change ~served ~turned_away] is how much one day moves
     reputation, before clamping to [0..max_reputation]: +5 if anyone was served,
-    and -1 for every 2 customers turned away (rounded down). Examples: 10
-    served and 8 turned away is [5 - 4 = +1]; 10 served and 29 turned away is
-    [5 - 14 = -9].
-    Requires: [served >= 0] and [turned_away >= 0]. *)
+    and -1 for every 2 customers turned away (rounded down). Examples: 10 served
+    and 8 turned away is [5 - 4 = +1]; 10 served and 29 turned away is
+    [5 - 14 = -9]. Requires: [served >= 0] and [turned_away >= 0]. *)
 
 (** {2 Changing the state}
 
@@ -178,8 +175,8 @@ val reputation_change : served:int -> turned_away:int -> int
 
 val spend : int -> t -> (t, error) result
 (** [spend cost t] is [t] with [cost] subtracted from its money, or
-    [Error (Insufficient_funds _)] if [money t < cost].
-    Requires: [cost >= 0]. *)
+    [Error (Insufficient_funds _)] if [money t < cost]. Requires: [cost >= 0].
+*)
 
 val add_recipe : recipe -> t -> (t, error) result
 (** [add_recipe r t] adds [r] to the end of the menu, or is
@@ -194,9 +191,9 @@ val add_room : room -> t -> (t, error) result
     if a room with the same name is already built. Does not charge money. *)
 
 val update_recipe : string -> (recipe -> recipe) -> t -> (t, error) result
-(** [update_recipe name f t] replaces the menu recipe called [name] with
-    [f r], keeping its place on the menu, or is [Error (Not_found name)].
-    Requires: [f] keeps the recipe's name. *)
+(** [update_recipe name f t] replaces the menu recipe called [name] with [f r],
+    keeping its place on the menu, or is [Error (Not_found name)]. Requires: [f]
+    keeps the recipe's name. *)
 
 val update_worker : int -> (worker -> worker) -> t -> (t, error) result
 (** [update_worker i f t] replaces the [i]th worker (0-based) with [f w], or is

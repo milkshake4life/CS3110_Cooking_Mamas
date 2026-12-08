@@ -1,4 +1,5 @@
-let dollars n = if n < 0 then Printf.sprintf "-$%d" (-n) else Printf.sprintf "$%d" n
+let dollars n =
+  if n < 0 then Printf.sprintf "-$%d" (-n) else Printf.sprintf "$%d" n
 
 (* A warning line while the restaurant is in debt but not yet bankrupt. *)
 let debt_warning state =
@@ -6,7 +7,8 @@ let debt_warning state =
   if days = 0 || State.is_bankrupt state then ""
   else
     Printf.sprintf
-      "\nIn debt: day %d of %d. Get back above $0 or the restaurant goes \
+      "\n\
+       In debt: day %d of %d. Get back above $0 or the restaurant goes \
        bankrupt."
       days State.bankruptcy_days
 
@@ -26,7 +28,8 @@ let format_report (report : Simulation.day_report) state =
      Reputation: %d (%+d)%s"
     report.day report.customers_served report.customers_arrived
     report.turned_away report.revenue report.tips report.ingredient_costs
-    report.wages report.upkeep report.net_profit (dollars (State.money state))
+    report.wages report.upkeep report.net_profit
+    (dollars (State.money state))
     report.reputation report.reputation_change (debt_warning state)
 
 let format_shop state =
@@ -73,8 +76,9 @@ let format_status state =
   String.concat "\n"
     ([
        Printf.sprintf "Day %d | Cash: %s | Seats: %d | Reputation: %d"
-         (State.day state) (dollars (State.money state)) (State.seats state)
-         (State.reputation state);
+         (State.day state)
+         (dollars (State.money state))
+         (State.seats state) (State.reputation state);
        "Menu:";
      ]
     @ menu @ [ "Staff:" ] @ staff)
@@ -89,12 +93,15 @@ let format_game_over state =
     else Printf.sprintf "All %d days are done." State.total_days
   in
   Printf.sprintf
-    "\nGame over. %s\n\
+    "\n\
+     Game over. %s\n\
      Final cash: %s\n\
      Items owned: worth $%d\n\
      Final score: %s\n\
      Reputation: %d"
-    ending (dollars (State.money state)) (Shop.asset_value state)
+    ending
+    (dollars (State.money state))
+    (Shop.asset_value state)
     (dollars (Shop.score state))
     (State.reputation state)
 

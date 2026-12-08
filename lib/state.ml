@@ -31,10 +31,10 @@ let max_skill = 10
    [money] dollars, a restaurant with reputation [reputation] that has ended the
    last [days_in_debt] days in debt, the menu [recipes], staff [workers], and
    built [rooms] (each list in the order items were added), and [base_seats]
-   seats before rooms.
-   RI: [1 <= day <= total_days + 1]; [0 <= reputation <= max_reputation];
-   [0 <= days_in_debt <= bankruptcy_days]; [base_seats >= 0]; recipe names are
-   unique ignoring case; room names are unique ignoring case. *)
+   seats before rooms. RI: [1 <= day <= total_days + 1]; [0 <= reputation <=
+   max_reputation]; [0 <= days_in_debt <= bankruptcy_days]; [base_seats >= 0];
+   recipe names are unique ignoring case; room names are unique ignoring
+   case. *)
 type t = {
   day : int;
   money : int;
@@ -113,7 +113,9 @@ let daily_fixed_costs t = daily_wages t + daily_upkeep t
 let has_recipe name t =
   List.exists (fun r -> same_name (recipe_name r) name) t.recipes
 
-let has_room name t = List.exists (fun r -> same_name (room_name r) name) t.rooms
+let has_room name t =
+  List.exists (fun r -> same_name (room_name r) name) t.rooms
+
 let reputation t = t.reputation
 let days_in_debt t = t.days_in_debt
 let is_bankrupt t = t.days_in_debt >= bankruptcy_days
@@ -132,7 +134,8 @@ let unless_over t f = if is_over t then Error Game_over else f ()
 
 let spend cost t =
   unless_over t (fun () ->
-      if t.money < cost then Error (Insufficient_funds { cost; money = t.money })
+      if t.money < cost then
+        Error (Insufficient_funds { cost; money = t.money })
       else Ok { t with money = t.money - cost })
 
 let add_recipe (r : recipe) t =
@@ -140,7 +143,8 @@ let add_recipe (r : recipe) t =
       if has_recipe r.name t then Error (Already_owned r.name)
       else Ok { t with recipes = t.recipes @ [ r ] })
 
-let hire w t = unless_over t (fun () -> Ok { t with workers = t.workers @ [ w ] })
+let hire w t =
+  unless_over t (fun () -> Ok { t with workers = t.workers @ [ w ] })
 
 let add_room (r : room) t =
   unless_over t (fun () ->
@@ -216,7 +220,8 @@ let to_string t =
           Printf.sprintf "worker %S %d %d %d" w.name w.speed w.skill w.wage)
         t.workers
     @ List.map
-        (fun (r : room) -> Printf.sprintf "room %S %d %d" r.name r.seats r.upkeep)
+        (fun (r : room) ->
+          Printf.sprintf "room %S %d %d" r.name r.seats r.upkeep)
         t.rooms
   in
   String.concat "\n" lines ^ "\n"
@@ -294,7 +299,9 @@ let of_string s =
       match go [] [] [] [] rest with
       | Error _ as e -> e
       | Ok (nums, recipes, workers, rooms) -> (
-          match List.find_opt (fun k -> not (List.mem_assoc k nums)) number_keys with
+          match
+            List.find_opt (fun k -> not (List.mem_assoc k nums)) number_keys
+          with
           | Some missing -> Error ("missing " ^ missing)
           | None ->
               let get k = List.assoc k nums in

@@ -36,8 +36,8 @@ let basic_tests =
       let start = Shop.new_game () in
       let t, report = simulate_day start in
       (* menu_pop = 6 -> demand = 3 * 6 = 18 -> arrived = 18 (20 seats) ->
-         served = 10 (cook speed). revenue = 10 * 8 = 80; tips = 10 * (skill 3
-         / 2 = 1) = 10; ingredients = 10 * 2 = 20; wages = 25; upkeep = 0.
+         served = 10 (cook speed). revenue = 10 * 8 = 80; tips = 10 * (skill 3 /
+         2 = 1) = 10; ingredients = 10 * 2 = 20; wages = 25; upkeep = 0.
          net_profit = 80 + 10 - 20 - 25 = 45 -> money = 145, day = 2 *)
       assert_equal 1 report.day ~printer:pi;
       assert_equal 18 report.customers_arrived ~printer:pi;
@@ -127,9 +127,9 @@ let other_tests =
       (* skills 3 and 9 average 6 -> 3 *)
       assert_equal 3 (tip_per_dish [ cook; chef ]) ~printer:pi );
     ( "skilled staff earn more tips" >:: fun _ ->
-      (* Fried Rice only: demand 18 arrive, cook + chef (speed 25) serve all
-         18. revenue 18 * 8 = 144; tips 18 * 3 = 54; ingredients 36; wages
-         25 + 90 = 115. net = 144 + 54 - 36 - 115 = 47 *)
+      (* Fried Rice only: demand 18 arrive, cook + chef (speed 25) serve all 18.
+         revenue 18 * 8 = 144; tips 18 * 3 = 54; ingredients 36; wages 25 + 90 =
+         115. net = 144 + 54 - 36 - 115 = 47 *)
       let st =
         init ~money:0 ~recipes:[ rice ] ~workers:[ cook; chef ] ~base_seats:20
       in
@@ -149,8 +149,7 @@ let other_tests =
             (snd (simulate_day ~seed st)).customers_arrived)
       in
       List.iter
-        (fun a ->
-          assert_bool (pi a ^ " is outside 36-42") (a >= 36 && a <= 42))
+        (fun a -> assert_bool (pi a ^ " is outside 36-42") (a >= 36 && a <= 42))
         arrivals;
       assert_bool "every seed gave the same demand"
         (List.length (List.sort_uniq compare arrivals) > 1) );
@@ -175,9 +174,8 @@ let with_reputation r t =
   let text =
     String.split_on_char '\n' (to_string t)
     |> List.map (fun l ->
-           if String.starts_with ~prefix:"reputation " l then
-             "reputation " ^ pi r
-           else l)
+        if String.starts_with ~prefix:"reputation " l then "reputation " ^ pi r
+        else l)
     |> String.concat "\n"
   in
   match of_string text with
@@ -194,8 +192,8 @@ let reputation_tests =
       assert_equal 51 report.reputation ~printer:pi;
       assert_equal 51 (reputation t) ~printer:pi );
     ( "turning many away loses reputation" >:: fun _ ->
-      (* Fried Rice + Ramen: demand 3 * 13 = 39, 20 seats, cook serves 10:
-         29 turned away -> 5 - 14 = -9 -> 41 *)
+      (* Fried Rice + Ramen: demand 3 * 13 = 39, 20 seats, cook serves 10: 29
+         turned away -> 5 - 14 = -9 -> 41 *)
       let st =
         init ~money:0 ~recipes:[ rice; ramen ] ~workers:[ cook ] ~base_seats:20
       in
@@ -211,17 +209,17 @@ let reputation_tests =
       assert_equal 17 report.turned_away ~printer:pi;
       assert_equal 97 report.reputation ~printer:pi );
     ( "low reputation brings fewer customers" >:: fun _ ->
-      (* reputation 0: demand 18 * 50 / 100 = 9; cook serves all 9, so nobody
-         is turned away -> +5. Profit: revenue 72, tips 9, ingredients 18,
-         wages 25 -> 38 *)
+      (* reputation 0: demand 18 * 50 / 100 = 9; cook serves all 9, so nobody is
+         turned away -> +5. Profit: revenue 72, tips 9, ingredients 18, wages 25
+         -> 38 *)
       let _, report = simulate_day (with_reputation 0 (Shop.new_game ())) in
       assert_equal 9 report.customers_served ~printer:pi;
       assert_equal 0 report.turned_away ~printer:pi;
       assert_equal 5 report.reputation ~printer:pi;
       assert_equal 38 report.net_profit ~printer:pi );
     ( "reputation change in the report is after clamping" >:: fun _ ->
-      (* reputation 100, demand 27, plenty of seats and staff: all 27 served,
-         +5 would pass 100, so the change is 0 *)
+      (* reputation 100, demand 27, plenty of seats and staff: all 27 served, +5
+         would pass 100, so the change is 0 *)
       let st =
         with_reputation 100
           (init ~money:0 ~recipes:[ rice ] ~workers:[ chef; chef ]
@@ -232,8 +230,8 @@ let reputation_tests =
       assert_equal 0 report.reputation_change ~printer:pi;
       assert_equal 100 report.reputation ~printer:pi );
     ( "three losing days in a row end the game" >:: fun _ ->
-      (* An empty menu earns nothing and pays the cook $25 a day: money 0 ->
-         -25 -> -50 -> -75, in debt after each day. *)
+      (* An empty menu earns nothing and pays the cook $25 a day: money 0 -> -25
+         -> -50 -> -75, in debt after each day. *)
       let st = init ~money:0 ~recipes:[] ~workers:[ cook ] ~base_seats:20 in
       let t1, _ = simulate_day st in
       let t2, _ = simulate_day t1 in

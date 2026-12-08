@@ -10,8 +10,8 @@ type t =
   | Quit
   | Invalid of string
 
-(* [split line] is the first word of [line] in lowercase and the trimmed rest
-   of the line. *)
+(* [split line] is the first word of [line] in lowercase and the trimmed rest of
+   the line. *)
 let split line =
   let line = String.trim line in
   match String.index_opt line ' ' with

@@ -54,9 +54,7 @@ let rec shop state =
 
 let rec play history state =
   (* A fresh seed each day, so customer demand varies between days and games. *)
-  let updated, report =
-    Simulation.simulate_day ~seed:(Random.bits ()) state
-  in
+  let updated, report = Simulation.simulate_day ~seed:(Random.bits ()) state in
   let history = (report.day, report.net_profit) :: history in
   print_endline (Ui.format_report report updated);
   if State.is_over updated then (
