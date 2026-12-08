@@ -9,9 +9,7 @@ every command from the **project root**: the folder that contains
 - **Operating systems:** macOS and Linux (including WSL on Windows).
 - **OCaml:** 5.3.0, with dune 3.24 or newer (`dune-project` requires
   `lang dune 3.24`).
-- **Tested by the author on:** macOS, OCaml 5.3.0, dune 3.24.
-  <!-- Ethan: replace with the output of `ocaml -version` and
-  `dune --version` on your machine before submitting. -->
+- **Tested by the author (Ethan Lee) on:** macOS, OCaml 5.3.0, dune 3.24.2.
 
 The game runs entirely in the terminal and needs no system packages beyond
 what opam installs. It has no data files and uses no external services.
